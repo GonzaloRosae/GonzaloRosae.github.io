@@ -2045,3 +2045,24 @@ section[id], header[id], div[id^="audio"] {
   .faq-pregunta { font-size: 0.96rem; }
   .faq-respuesta-inner { font-size: 0.9rem; }
 }
+
+.gift-section { padding: 7rem 0; }
+.gift-lead { max-width: 720px; }
+.gift-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 3rem; align-items: center; margin-top: 2.5rem; }
+.gift-list { list-style: none; display: grid; gap: 1rem; }
+.gift-list li { padding-left: 1.6rem; position: relative; line-height: 1.6; }
+.gift-list li::before { content: "—"; position: absolute; left: 0; color: var(--gold, #c9a66b); }
+.gift-price { margin-top: 1.8rem; line-height: 1.6; }
+.gift-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1.2rem; margin-top: 1.6rem; }
+.gift-mail { color: var(--blue, #2389c9); text-decoration: none; }
+.gift-mail:hover { text-decoration: underline; }
+.gift-note { margin-top: 1.2rem; opacity: 0.75; font-size: 0.95rem; }
+.gift-voucher { background: var(--bg-card, #0d1526); border: 1px solid var(--gold, #c9a66b); border-radius: 16px; padding: 0.6rem; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35); }
+.gift-voucher-inner { border: 1px dashed rgba(201, 166, 107, 0.55); border-radius: 10px; padding: 2.2rem 1.8rem; text-align: center; }
+.gift-voucher-brand { font-family: "JetBrains Mono", monospace; letter-spacing: 0.18em; text-transform: uppercase; font-size: 0.75rem; color: var(--gold, #c9a66b); }
+.gift-voucher-title { font-family: "Fraunces", serif; font-size: 2rem; margin-top: 0.8rem; }
+.gift-voucher-programme { font-family: "Fraunces", serif; font-style: italic; font-size: 1.2rem; margin-top: 0.4rem; }
+.gift-voucher-detail { margin-top: 0.9rem; opacity: 0.85; }
+.gift-voucher-code { font-family: "JetBrains Mono", monospace; margin-top: 1.4rem; color: var(--gold, #c9a66b); }
+.gift-voucher-foot { margin-top: 0.8rem; font-size: 0.85rem; opacity: 0.7; }
+@media (max-width: 860px) { .gift-grid { grid-template-columns: 1fr; } .gift-section { padding: 4.5rem 0; } }
