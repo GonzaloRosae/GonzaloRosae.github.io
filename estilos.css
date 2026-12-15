@@ -2059,6 +2059,7 @@ section[id], header[id], div[id^="audio"] {
 .gift-note { margin-top: 1.2rem; opacity: 0.75; font-size: 0.95rem; }
 .gift-voucher { background: var(--bg-card, #0d1526); border: 1px solid var(--gold, #c9a66b); border-radius: 16px; padding: 0.6rem; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35); }
 .gift-voucher-inner { border: 1px dashed rgba(201, 166, 107, 0.55); border-radius: 10px; padding: 2.2rem 1.8rem; text-align: center; }
+.gift-voucher-photo { width: 84px; height: 84px; border-radius: 50%; object-fit: cover; border: 2px solid var(--gold, #c9a66b); display: block; margin: 0 auto 1rem; }
 .gift-voucher-brand { font-family: "JetBrains Mono", monospace; letter-spacing: 0.18em; text-transform: uppercase; font-size: 0.75rem; color: var(--gold, #c9a66b); }
 .gift-voucher-title { font-family: "Fraunces", serif; font-size: 2rem; margin-top: 0.8rem; }
 .gift-voucher-programme { font-family: "Fraunces", serif; font-style: italic; font-size: 1.2rem; margin-top: 0.4rem; }
