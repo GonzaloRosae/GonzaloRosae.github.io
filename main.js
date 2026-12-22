@@ -133,8 +133,12 @@ document.addEventListener('click', e => {
   const section = document.getElementById('regalo');
   if (!section) return;
 
-  const cierre = Date.parse('2027-01-06T00:00:00+01:00'); // Hora peninsular
+  // Hora peninsular. El día de Reyes solo se informa del canje de los vales.
+  const finReservas = Date.parse('2027-01-06T00:00:00+01:00');
+  const retirada = Date.parse('2027-01-07T00:00:00+01:00');
   const plazas = Math.min(2, PLAZAS_DISPONIBLES);
+  const oferta = section.querySelector('[data-gift-open]');
+  const aviso = section.querySelector('[data-gift-closed]');
   const links = document.querySelectorAll('[data-gift-link]');
   const habituales = document.querySelectorAll('[data-plazas-habituales]');
   const enero = document.querySelectorAll('[data-plazas-enero]');
@@ -144,26 +148,39 @@ document.addEventListener('click', e => {
   const cupo = plazas === 1 ? 'la plaza disponible' : 'las ' + disponibles;
   contador.textContent = 'Precio de Navidad para ' + cupo.replace(/ /g, '\u00a0');
 
+  let temporizador;
   function actualizar() {
-    const activa = plazas > 0 && Date.now() < cierre;
-    section.hidden = !activa;
-    links.forEach(link => { link.hidden = !activa; });
-    // Al cierre se recupera la plantilla «X de Y plazas» con su contador habitual.
-    habituales.forEach(el => { el.hidden = activa; });
-    enero.forEach(el => { el.hidden = !activa; });
-    if (!activa) document.body.classList.remove('viendo-regalo');
+    clearTimeout(temporizador);
+    const ahora = Date.now();
+    const visible = plazas > 0 && ahora < retirada;
+    const aceptaReservas = visible && ahora < finReservas;
+    section.hidden = !visible;
+    oferta.hidden = !aceptaReservas;
+    aviso.hidden = !visible || aceptaReservas;
+    section.setAttribute('aria-labelledby', aceptaReservas ? 'gift-title' : 'gift-closed-title');
+    links.forEach(link => { link.hidden = !aceptaReservas; });
+    habituales.forEach(el => { el.hidden = visible; });
+    enero.forEach(el => { el.hidden = !visible; });
+    if (!aceptaReservas) document.body.classList.remove('viendo-regalo');
+
+    if (ahora >= retirada) {
+      section.remove();
+      links.forEach(link => link.remove());
+      window.removeEventListener('pageshow', actualizar);
+      document.removeEventListener('visibilitychange', actualizar);
+    } else if (visible) {
+      const siguiente = aceptaReservas ? finReservas : retirada;
+      temporizador = setTimeout(actualizar, Math.min(siguiente - ahora, 2147483647));
+    }
   }
-  actualizar();
-  // También cubre pestañas abiertas durante el cierre y páginas restauradas.
   window.addEventListener('pageshow', actualizar);
   document.addEventListener('visibilitychange', actualizar);
-  const restante = cierre - Date.now();
-  if (restante > 0 && restante < 2147483647) setTimeout(actualizar, restante);
+  actualizar();
 
   // Evita que el botón flotante de auditoría tape la reserva del vale.
-  if (!section.hidden && 'IntersectionObserver' in window) {
+  if (!oferta.hidden && 'IntersectionObserver' in window) {
     const observer = new IntersectionObserver(([entry]) => {
-      document.body.classList.toggle('viendo-regalo', entry.isIntersecting && !section.hidden);
+      document.body.classList.toggle('viendo-regalo', entry.isIntersecting && !oferta.hidden);
     });
     observer.observe(section);
   }
