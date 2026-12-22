@@ -2118,8 +2118,10 @@ section[id], header[id], div[id^="audio"] {
 }
 
 .gift-price { display: flex; align-items: center; flex-wrap: wrap; }
+.gift-price .gift-price-label { flex-basis: 100%; font-size: .92rem; color: #e4c28c; font-weight: 600; margin-bottom: .3rem; }
 .gift-price strong { font: 600 2.7rem/1.1 var(--font-display); letter-spacing: -.035em; }
-.gift-price span { margin-left: .85rem; color: var(--text-mid); font-size: 1rem; }
+.gift-price s { color: #bac6d8; margin-left: .8rem; font-size: 1.22rem; text-decoration-thickness: 2px; }
+.gift-price span:last-child { margin-left: .85rem; color: var(--text-mid); font-size: 1rem; }
 .gift-deadline { margin-top: .55rem; font-size: .93rem; }
 .gift-deadline time { white-space: nowrap; }
 .gift-promise { margin-top: 1rem; color: #c5cfdd; font-size: .98rem; max-width: 48ch; }
@@ -2180,9 +2182,13 @@ section[id], header[id], div[id^="audio"] {
   .gift-self { margin: 0; }
   .gift-link { font-size: .86rem; }
 
-  .gift-price span { font-size: .88rem; }
+  .gift-price span:last-child { font-size: .88rem; }
   .gift-price strong { font-size: 2.25rem; }
   .gift-deadline { font-size: .88rem; text-wrap: balance; }
   .gift-facts { font-size: .84rem; }
   .gift-facts span { margin-inline: .15rem; }
+}
+
+@media (max-width: 380px) {
+  .gift-price span:last-child { margin: .25rem 0 0; flex-basis: 100%; }
 }
