@@ -80,8 +80,13 @@
           </button>
         </div>
         <p class="hero-microcopy-nueva">
-          <span class="plazas-dots" id="plazasDots"></span>
-          <span class="plazas-texto" id="plazasFrase"><span class="plazas-cuenta">Solo <strong id="plazasTexto"></strong> de <strong id="plazasTotal"></strong> plazas disponibles</span><span class="plazas-sep"> - </span><span class="plazas-sub">auditoría gratuita, sin compromiso</span></span>
+          <span class="plazas-dots" id="plazasDots" data-plazas-habituales></span>
+          <span class="plazas-texto" id="plazasFrase">
+            <span class="plazas-cuenta" data-plazas-habituales>Solo <strong id="plazasTexto"></strong> de <strong id="plazasTotal"></strong> plazas disponibles</span>
+            <span class="plazas-cuenta" data-plazas-enero hidden></span>
+            <span class="plazas-sep">-</span>
+            <span class="plazas-sub">auditoría gratuita, sin compromiso</span>
+          </span>
         </p>
       </div>
       <div class="hero-photo-wrap">
@@ -527,7 +532,10 @@
       <div class="offer-panel">
         <div class="offer-head">
           <h3>Todo lo incluido en The British Voice Method</h3>
-          <span class="offer-slots" id="offerSlots"><span id="plazasOferta"></span></span>
+          <span class="offer-slots" id="offerSlots">
+            <span id="plazasOferta" data-plazas-habituales></span>
+            <span data-plazas-enero hidden></span>
+          </span>
         </div>
 
         <div class="offer-stack">
@@ -652,12 +660,12 @@
 
         <div class="gift-booking">
           <div class="gift-price">
-            <span class="gift-price-label">Precio de Navidad</span>
+            <span class="gift-price-label" data-gift-slots></span>
             <strong>400&nbsp;€</strong>
             <s aria-label="Precio habitual, 500 euros">500&nbsp;€</s>
             <span>Programa completo</span>
           </div>
-          <p class="gift-deadline">Solo <strong data-gift-slots></strong> con inicio en enero · Reserva hasta el <time datetime="2027-01-05">5 de enero</time></p>
+          <p class="gift-deadline">Inicio en enero · Reserva hasta el <time datetime="2027-01-05">5 de enero</time></p>
           <p class="gift-promise"><strong>Reserva sin pagar.</strong> Tras una auditoría gratuita de 15 minutos, solo pagas si quien recibe el regalo confirma que quiere empezar.</p>
           <div class="gift-actions">
             <a class="btn btn-primary" data-track="regalo_whatsapp" target="_blank" rel="noopener"
@@ -1002,7 +1010,7 @@
 
   <script defer src="https://cloud.umami.is/script.js" data-website-id="2ed09e71-5e60-47dd-847e-ea361bef72ea"></script>
 
-  <script src="main.js" defer></script>
+  <script src="main.js?v=plazas-enero-2027" defer></script>
 </body>
 
 </html>

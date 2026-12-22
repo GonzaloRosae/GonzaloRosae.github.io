@@ -136,13 +136,21 @@ document.addEventListener('click', e => {
   const cierre = Date.parse('2027-01-06T00:00:00+01:00'); // Hora peninsular
   const plazas = Math.min(2, PLAZAS_DISPONIBLES);
   const links = document.querySelectorAll('[data-gift-link]');
+  const habituales = document.querySelectorAll('[data-plazas-habituales]');
+  const enero = document.querySelectorAll('[data-plazas-enero]');
+  const disponibles = plazas === 1 ? '1 plaza disponible' : plazas + ' plazas disponibles';
+  enero.forEach(el => { el.textContent = disponibles + ' para enero'; });
   const contador = section.querySelector('[data-gift-slots]');
-  contador.textContent = plazas === 1 ? '1 plaza' : plazas + ' plazas';
+  const cupo = plazas === 1 ? 'la plaza disponible' : 'las ' + disponibles;
+  contador.textContent = 'Precio de Navidad para ' + cupo.replace(/ /g, '\u00a0');
 
   function actualizar() {
     const activa = plazas > 0 && Date.now() < cierre;
     section.hidden = !activa;
     links.forEach(link => { link.hidden = !activa; });
+    // Al cierre se recupera la plantilla «X de Y plazas» con su contador habitual.
+    habituales.forEach(el => { el.hidden = activa; });
+    enero.forEach(el => { el.hidden = !activa; });
     if (!activa) document.body.classList.remove('viendo-regalo');
   }
   actualizar();
