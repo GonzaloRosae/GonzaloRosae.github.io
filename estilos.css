@@ -2046,24 +2046,143 @@ section[id], header[id], div[id^="audio"] {
   .faq-respuesta-inner { font-size: 0.9rem; }
 }
 
-.gift-section { padding: 7rem 0; }
-.gift-lead { max-width: 720px; }
-.gift-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 3rem; align-items: center; margin-top: 2.5rem; }
-.gift-list { list-style: none; display: grid; gap: 1rem; }
-.gift-list li { padding-left: 1.6rem; position: relative; line-height: 1.6; }
-.gift-list li::before { content: "—"; position: absolute; left: 0; color: var(--gold, #c9a66b); }
-.gift-price { margin-top: 1.8rem; line-height: 1.6; }
-.gift-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1.2rem; margin-top: 1.6rem; }
-.gift-mail { color: var(--blue, #2389c9); text-decoration: none; }
-.gift-mail:hover { text-decoration: underline; }
-.gift-note { margin-top: 1.2rem; opacity: 0.75; font-size: 0.95rem; }
-.gift-voucher { background: var(--bg-card, #0d1526); border: 1px solid var(--gold, #c9a66b); border-radius: 16px; padding: 0.6rem; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35); }
-.gift-voucher-inner { border: 1px dashed rgba(201, 166, 107, 0.55); border-radius: 10px; padding: 2.2rem 1.8rem; text-align: center; }
-.gift-voucher-photo { width: 84px; height: 84px; border-radius: 50%; object-fit: cover; border: 2px solid var(--gold, #c9a66b); display: block; margin: 0 auto 1rem; }
-.gift-voucher-brand { font-family: "JetBrains Mono", monospace; letter-spacing: 0.18em; text-transform: uppercase; font-size: 0.75rem; color: var(--gold, #c9a66b); }
-.gift-voucher-title { font-family: "Fraunces", serif; font-size: 2rem; margin-top: 0.8rem; }
-.gift-voucher-programme { font-family: "Fraunces", serif; font-style: italic; font-size: 1.2rem; margin-top: 0.4rem; }
-.gift-voucher-detail { margin-top: 0.9rem; opacity: 0.85; }
-.gift-voucher-code { font-family: "JetBrains Mono", monospace; margin-top: 1.4rem; color: var(--gold, #c9a66b); }
-.gift-voucher-foot { margin-top: 0.8rem; font-size: 0.85rem; opacity: 0.7; }
-@media (max-width: 860px) { .gift-grid { grid-template-columns: 1fr; } .gift-section { padding: 4.5rem 0; } }
+/* ====================================================
+   NAVIDAD Y REYES
+==================================================== */
+.gift-nav, .gift-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  color: #e4c28c;
+  font-size: .91rem;
+  font-weight: 600;
+  min-height: 2.5rem;
+}
+
+.gift-nav svg, .gift-actions svg { margin-right: .55rem; }
+.gift-nav span, .gift-link span { margin-left: .5rem; font-family: var(--font-body); }
+.gift-section .eyebrow { gap: 0; }
+.gift-section .eyebrow::before { margin-right: .65em; }
+.gift-nav:hover, .gift-link:hover { color: #fff1d7; }
+.gift-link { text-decoration: underline; text-underline-offset: .25em; }
+.gift-link span { display: inline-block; text-decoration: none; }
+.gift-offer-link { font-size: .88rem; }
+.viendo-regalo .fab-auditoria { visibility: hidden; }
+
+.gift-section {
+  background:
+    radial-gradient(ellipse at 75% 30%, #233450 0, transparent 53%),
+    linear-gradient(120deg, #101b2e, #0b1321 80%);
+  padding: clamp(3rem, 6vw, 6rem) 0;
+  border-block: 1px solid var(--border-soft);
+}
+
+.gift-grid {
+  display: grid;
+  grid-template-columns: 1fr .98fr;
+  column-gap: clamp(2rem, 5vw, 5rem);
+  align-items: center;
+}
+
+.gift-intro { align-self: end; }
+.gift-section .eyebrow { color: #e4c28c; margin-bottom: 1rem; }
+
+.gift-intro h2 {
+  font-size: clamp(2.4rem, 4.3vw, 3.75rem);
+  line-height: 1.04;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+
+.gift-intro em { font-weight: 500; color: #e4c28c; }
+.gift-lead { margin-top: 1.3rem; font-size: 1.05rem; color: #c5cfdd; max-width: 46ch; }
+.gift-lead strong { color: var(--text-high); font-weight: 600; }
+.gift-facts { margin-top: .75rem; color: var(--text-mid); font-size: .91rem; }
+.gift-facts span { margin-inline: .35rem; color: var(--gold); }
+
+.gift-envelope {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  width: 100%;
+  display: block;
+  height: auto;
+  filter: drop-shadow(0 22px 18px rgba(0,0,0,.32));
+  font-family: var(--font-display);
+}
+
+.gift-booking {
+  align-self: start;
+  border-top: 1px solid rgba(201,166,107,.26);
+  margin-top: 1.45rem;
+  padding-top: 1.2rem;
+}
+
+.gift-price { display: flex; align-items: center; flex-wrap: wrap; }
+.gift-price strong { font: 600 2.7rem/1.1 var(--font-display); letter-spacing: -.035em; }
+.gift-price span { margin-left: .85rem; color: var(--text-mid); font-size: 1rem; }
+.gift-deadline { margin-top: .55rem; font-size: .93rem; }
+.gift-deadline time { white-space: nowrap; }
+.gift-promise { margin-top: 1rem; color: #c5cfdd; font-size: .98rem; max-width: 48ch; }
+.gift-promise strong { color: var(--text-high); }
+.gift-actions { display: flex; row-gap: .35rem; align-items: center; flex-wrap: wrap; margin-top: 1.35rem; }
+.gift-actions .btn { gap: 0; margin-right: 1.4rem; padding: .95rem 1.45rem; white-space: normal; background: linear-gradient(115deg, #ebcb93, var(--gold)); }
+.gift-actions svg { flex: none; }
+.gift-self { margin-top: .45rem; color: #c5cfdd; text-decoration: none; font-weight: 500; }
+.gift-self:hover { text-decoration: underline; }
+
+.gift-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3rem;
+  margin-top: clamp(2rem, 4vw, 4rem);
+  padding-top: 2rem;
+  border-top: 1px solid rgba(201,166,107,.26);
+  list-style: none;
+  counter-reset: regalo;
+}
+
+.gift-steps li { counter-increment: regalo; }
+.gift-steps h3 { font-size: 1.26rem; line-height: 1.3; }
+.gift-steps h3::before {
+  content: counter(regalo, decimal-leading-zero);
+  font: 500 .86rem var(--font-mono);
+  color: var(--gold);
+  margin-right: .75rem;
+  vertical-align: middle;
+}
+
+.gift-steps p { font-size: .94rem; color: #bac6d8; margin-top: .65rem; }
+
+@media (max-width: 900px) {
+  .gift-section .wrap { max-width: 620px; }
+  .gift-grid, .gift-steps { grid-template-columns: 1fr; }
+  .gift-intro h2 { font-size: clamp(2rem, 8.6vw, 3.45rem); }
+  .gift-lead { font-size: 1rem; margin-top: 1rem; }
+  .gift-envelope {
+    grid-area: auto;
+    order: 1;
+    margin-top: 1.35rem;
+    max-width: 470px;
+    justify-self: center;
+  }
+  .gift-booking { margin-top: 1rem; padding-top: 1rem; }
+  .gift-steps { gap: 1.6rem; }
+}
+
+@media (max-width: 540px) {
+
+  section#regalo { padding: 2.25rem 0 3rem; }
+  .gift-actions .btn { width: 100%; padding-inline: .65rem; font-size: clamp(.85rem, 4vw, .96rem); }
+  .gift-actions { display: contents; }
+  .gift-booking { display: flex; column-gap: .6rem; flex-wrap: wrap; justify-content: space-between; align-items: center; }
+  .gift-booking > p { width: 100%; }
+  .gift-booking .btn { margin: 1.2rem 0 .45rem; }
+  .gift-self { margin: 0; }
+  .gift-link { font-size: .86rem; }
+
+  .gift-price span { font-size: .88rem; }
+  .gift-price strong { font-size: 2.25rem; }
+  .gift-deadline { font-size: .88rem; text-wrap: balance; }
+  .gift-facts { font-size: .84rem; }
+  .gift-facts span { margin-inline: .15rem; }
+}

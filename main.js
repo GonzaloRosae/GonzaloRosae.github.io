@@ -11,7 +11,7 @@ const PLAZAS_DISPONIBLES = 2;
 const PLAZAS_TOTAL = 3;
 
 // Se usan cuando no quedan plazas
-const TEMPORADA_ACTUAL = 'Otoño 2026';
+const TEMPORADA_ACTUAL = 'Invierno 2026–2027';
 const PROXIMA_APERTURA = '';   // '' si aún no hay fecha
 
 // A dónde llegan los emails de la lista de espera.
@@ -128,6 +128,39 @@ document.addEventListener('click', e => {
   }
 })();
 
+/* Navidad y Reyes. El plazo de reserva termina antes que el de canje. */
+(function initRegalo() {
+  const section = document.getElementById('regalo');
+  if (!section) return;
+
+  const cierre = Date.parse('2027-01-06T00:00:00+01:00'); // Hora peninsular
+  const plazas = Math.min(2, PLAZAS_DISPONIBLES);
+  const links = document.querySelectorAll('[data-gift-link]');
+  const contador = section.querySelector('[data-gift-slots]');
+  contador.textContent = plazas === 1 ? '1 plaza' : plazas + ' plazas';
+
+  function actualizar() {
+    const activa = plazas > 0 && Date.now() < cierre;
+    section.hidden = !activa;
+    links.forEach(link => { link.hidden = !activa; });
+    if (!activa) document.body.classList.remove('viendo-regalo');
+  }
+  actualizar();
+  // También cubre pestañas abiertas durante el cierre y páginas restauradas.
+  window.addEventListener('pageshow', actualizar);
+  document.addEventListener('visibilitychange', actualizar);
+  const restante = cierre - Date.now();
+  if (restante > 0 && restante < 2147483647) setTimeout(actualizar, restante);
+
+  // Evita que el botón flotante de auditoría tape la reserva del vale.
+  if (!section.hidden && 'IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(([entry]) => {
+      document.body.classList.toggle('viendo-regalo', entry.isIntersecting && !section.hidden);
+    });
+    observer.observe(section);
+  }
+})();
+
 /* ====================================================
    MODAL DE CUALIFICACIÓN
 ==================================================== */
@@ -179,7 +212,7 @@ document.querySelectorAll('[data-cerrar-modal]').forEach(b => b.addEventListener
 
 // Clic fuera de la caja: cierra. Clic en un enlace interno (#contacto...): cierra y deja navegar.
 overlay.addEventListener('click', e => {
-  if (e.target === overlay || e.target.closest('a[href^="#"]')) closeModal();
+  if (e.target === overlay || e.target.closest('a[href^="#"]:not([data-gift-link])')) closeModal();
 });
 
 // Lleva el foco al título de la vista activa para teclado y lectores de pantalla
@@ -664,7 +697,7 @@ window.addEventListener('resize', () => {
 /* ====================================================
    SMOOTH SCROLL
 ==================================================== */
-document.querySelectorAll('a[href^="#"]').forEach(a => {
+document.querySelectorAll('a[href^="#"]:not([data-gift-link])').forEach(a => {
   a.addEventListener('click', e => {
     const target = document.getElementById(a.getAttribute('href').slice(1));
     if (target) { e.preventDefault(); target.scrollIntoView({ behavior: 'smooth', block: 'start' }); }

@@ -47,6 +47,12 @@
         <img src="./img/logo.webp" alt="Gonzalo Rosae" width="300" height="300" decoding="async">
         <span>Gonzalo Rosae</span>
       </div>
+      <a class="gift-nav" href="#regalo" data-gift-link data-track="regalo_nav" hidden>
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true">
+          <path d="M4 11v10h16V11M2 7h20v4H2zM12 7v14M12 7C5 7 4 2 7.5 2 10 2 12 7 12 7Zm0 0c7 0 8-5 4.5-5C14 2 12 7 12 7Z"/>
+        </svg>
+        Regala el programa <span aria-hidden="true">→</span>
+      </a>
     </div>
   </nav>
 
@@ -579,6 +585,7 @@
           <div class="offer-price">
             <div class="price-label">Inversión del programa</div>
             <div class="price-value">500 € <span>/ programa completo</span></div>
+            <a class="gift-offer-link gift-link" href="#regalo" data-gift-link data-track="regalo_programa" hidden>Ver el vale de Navidad y Reyes <span aria-hidden="true">→</span></a>
             <p class="price-note">Una inversión única. Lo que construyes en el programa es tuyo para siempre, sin
               cuotas mensuales, sin academias indefinidas. Incluye mínimo 16 sesiones, soporte por WhatsApp y todos los
               materiales de forma gratuita.</p>
@@ -601,43 +608,125 @@
     </div>
   </section>
 
-<section class="gift-section" id="regalo">
-  <div class="wrap">
-    <div class="section-head">
-      <p class="eyebrow">Navidad y Reyes · hasta el 5 de enero</p>
-      <h2>Regala un acento que suene como debería</h2>
-      <p class="gift-lead">¿Conoces a alguien con buen nivel de inglés que se frena al hablar por su acento? Esta Navidad puedes regalarle The British Voice Method, el programa 1 a 1 de 2 a 3 meses para hispanohablantes B2 a C2 que quieren sonar con la autoridad que ya tienen.</p>
-    </div>
-    <div class="gift-grid">
-      <div class="gift-copy">
-        <ul class="gift-list">
-          <li><strong>Sin pagar por adelantado:</strong> reservas su plaza ahora y solo pagas si tras su Auditoría de Acento gratuita confirma que quiere hacer el programa.</li>
-          <li><strong>Vale imprimible:</strong> te entrego un código de reserva y un vale en PDF listo para imprimir y entregar como regalo.</li>
-          <li><strong>Decide la persona regalada:</strong> empieza con una auditoría de 15 minutos en enero. Si no encaja o no es su momento, la reserva se cancela sin coste.</li>
-          <li><strong>Garantía completa:</strong> si empieza el programa, mantiene la garantía de las dos primeras sesiones, con reembolso a quien pagó.</li>
-          <li><strong>Sesión de consolidación incluida:</strong> un mes después de terminar, revisamos juntos que el acento se mantiene.</li>
-        </ul>
-        <p class="gift-price">The British Voice Method completo: <strong>500 €</strong> · 2 plazas con inicio en enero · Vale canjeable hasta el 31 de enero de 2027</p>
-        <div class="gift-actions">
-          <a class="btn-primary" href="https://wa.me/34956079630?text=Hola%2C%20quiero%20regalar%20The%20British%20Voice%20Method%20por%20Navidad.%20%C2%BFC%C3%B3mo%20funciona%20la%20reserva%3F" target="_blank" rel="noopener">Quiero regalar el programa</a>
-          <a class="gift-mail" href="mailto:gonzalorosae@gmail.com?subject=Regalo%20The%20British%20Voice%20Method">o escríbeme por correo</a>
+  <!-- ============ NAVIDAD Y REYES ============ -->
+  <section class="gift-section" id="regalo" aria-labelledby="gift-title" hidden>
+    <div class="wrap">
+      <div class="gift-grid">
+        <div class="gift-intro">
+          <p class="eyebrow">Navidad y Reyes</p>
+          <h2 id="gift-title">Regala confianza<br><em>al hablar inglés.</em></h2>
+          <p class="gift-lead">Para quien ya habla inglés y sueña con un acento británico. Regala <strong lang="en">The British Voice Method</strong>
+            con un mínimo de 16 sesiones individuales.</p>
+          <p class="gift-facts">Nivel B2–C2 <span>·</span> 2 a 3 meses <span>·</span> Online</p>
         </div>
-        <p class="gift-note">También vale como autorregalo de Año Nuevo, con las mismas condiciones.</p>
-      </div>
-      <div class="gift-voucher" aria-hidden="true">
-        <div class="gift-voucher-inner">
-          <img class="gift-voucher-photo" src="./img/gonzalo.webp" alt="Gonzalo Rosae">
-          <p class="gift-voucher-brand">Gonzalo Rosae</p>
-          <p class="gift-voucher-title">Vale regalo</p>
-          <p class="gift-voucher-programme">The British Voice Method</p>
-          <p class="gift-voucher-detail">Programa 1 a 1 de acento británico estándar · 2 a 3 meses</p>
-          <p class="gift-voucher-code">Código de reserva: NAVIDAD-2026</p>
-          <p class="gift-voucher-foot">Canjeable hasta el 31 de enero de 2027 en gonzalorosae.es</p>
+
+        <!-- El vale se dibuja en la página, sin archivos externos ni códigos canjeables. -->
+        <svg class="gift-envelope" viewBox="0 0 540 500" role="img" aria-labelledby="gift-art-title">
+          <title id="gift-art-title">Vale regalo de The British Voice Method en un sobre de Navidad</title>
+          <defs>
+            <linearGradient id="papel" x2=".8" y2="1">
+              <stop stop-color="#fff8e9"/><stop offset="1" stop-color="#f0ddba"/>
+            </linearGradient>
+            <linearGradient id="sobre" x2=".9" y2=".6">
+              <stop stop-color="#ab3f4d"/><stop offset=".46" stop-color="#84263b"/><stop offset="1" stop-color="#56152a"/>
+            </linearGradient>
+            <linearGradient id="sello" x2=".8" y2="1">
+              <stop stop-color="#fbe8b6"/><stop offset=".6" stop-color="#be8843"/><stop offset="1" stop-color="#f7db97"/>
+            </linearGradient>
+            <path id="destello" d="M0-12Q1-1 8 0Q1 1 0 12Q-1 1-8 0Q-1-1 0-12"/>
+            <g id="ventana">
+              <path d="M0 0h12v45H0zM2 42V8l4-6 4 6v34M6 3v39M0 16h12M0 19h12"/>
+            </g>
+            <g id="galeria">
+              <use href="#ventana"/><use href="#ventana" x="12"/><use href="#ventana" x="24"/>
+              <use href="#ventana" x="36"/><use href="#ventana" x="48"/>
+              <path d="M0 0v-7h60v7M0-4h60M6-7l3-7 3 7m12 0 3-7 3 7m12 0 3-7 3 7"/>
+            </g>
+            <g id="torre">
+              <path d="M0 0v-61l3-15 3 12 4-8 4 8 3-12 3 15V0M-2-55h24M-2-51h24M2-47h16M4-45v43m4-43v43m4-43v43m4-43v43"/>
+            </g>
+          </defs>
+          <g fill="#e1bd7f">
+            <use href="#destello" x="40" y="70"/><use href="#destello" x="510" y="46"/>
+            <use href="#destello" x="523" y="139"/><use href="#destello" x="18" y="320"/>
+            <circle cx="466" cy="27" r="2"/><circle cx="73" cy="37" r="2"/><circle cx="520" cy="383" r="2"/>
+          </g>
+          <path fill="#55152a" d="M37 193 253 28q17-13 34 0l216 165v270H37Z"/>
+          <path d="M45 197 254 38q16-12 32 0l209 159" stroke="#cf9763" fill="none"/>
+          <g transform="rotate(-5 270 245)">
+            <rect x="60" y="85" width="420" height="288" rx="4" fill="url(#papel)"/>
+            <g fill="none" stroke="#af7940">
+              <rect x="71" y="96" width="398" height="266"/>
+              <rect x="75" y="100" width="390" height="258" stroke-width=".6"/>
+            </g>
+            <g fill="#a37639"><use href="#destello" x="152" y="139"/><use href="#destello" x="388" y="139"/></g>
+            <g text-anchor="middle" fill="#121e35">
+              <text x="272" y="144" font-size="13" letter-spacing="4">GONZALO ROSAE</text>
+              <text x="270" y="209" font-size="54" letter-spacing="-2">Vale regalo</text>
+              <text x="265" y="245" font-size="22" font-style="italic" font-weight="500" lang="en">The British Voice Method</text>
+            </g>
+            <g fill="none" stroke="#a67736" stroke-width=".9" stroke-linejoin="round">
+              <use href="#galeria" x="153" y="298"/><use href="#galeria" x="225" y="298"/>
+              <use href="#galeria" x="294" y="298"/>
+              <use href="#torre" x="139" y="343"/><use href="#torre" x="210" y="343"/>
+              <use href="#torre" x="281" y="343"/><use href="#torre" x="352" y="343"/>
+              <g transform="translate(24 0)"><path d="M372 342v-43h15v43m0-7V235h28v100M385 235h32l-7-13h-18Zm7-13 9-27 9 27M401 195v-10m-11 50v-16m22 16v-16M385 263h32m-32 4h32m-32 4h32m-26 3v51m5-51v51m5-51v51m5-51v51m5-51v51"/>
+              <circle cx="401" cy="249" r="11"/><circle cx="401" cy="249" r="9"/>
+              <path d="M401 242v7l5 3"/></g>
+              <path d="M103 343h321m-318 4h311"/>
+            </g>
+          </g>
+          <path fill="url(#sobre)" d="m37 193 233 166 233-166v258q0 12-12 12H49q-12 0-12-12Z"/>
+          <path fill="#521528" d="M38 451 224 321l46 33 46-33 185 130Z"/>
+          <path fill="url(#sobre)" d="m38 451 209-134q23-15 46 0l209 134q0 12-12 12H50q-12 0-12-12Z"/>
+          <path fill="none" stroke="#d8a56f" stroke-opacity=".7" d="m47 446 201-126q22-14 44 0l201 126M47 212l169 120m277-120L324 332"/>
+          <circle cx="270" cy="343" r="33" fill="#461327" opacity=".65"/>
+          <circle cx="270" cy="339" r="32" fill="url(#sello)"/>
+          <circle cx="270" cy="339" r="27" fill="none" stroke="#905a2b"/>
+          <path d="M270 318v42m-18-31 36 20m0-20-36 20m12-25 6 6 6-6m-12 30 6-6 6 6m-24-18 9-2-2-9m22 28-2-9 9-2m-36 0 9 2-2 9m22-28-2 9 9 2" stroke="#75421f" stroke-width="1.6" fill="none"/>
+        </svg>
+
+        <div class="gift-booking">
+          <div class="gift-price">
+            <strong>500&nbsp;€</strong>
+            <span>Programa completo</span>
+          </div>
+          <p class="gift-deadline"><strong data-gift-slots></strong> con inicio en enero · Reserva hasta el <time datetime="2027-01-05">5 de enero</time></p>
+          <p class="gift-promise"><strong>Reserva sin pagar.</strong> Tras una auditoría gratuita de 15 minutos, solo pagas si quien recibe el regalo confirma que quiere empezar.</p>
+          <div class="gift-actions">
+            <a class="btn btn-primary" data-track="regalo_whatsapp" target="_blank" rel="noopener"
+              href="https://wa.me/34956079630?text=%C2%A1Hola%2C%20Gonzalo%21%20Quiero%20regalar%20The%20British%20Voice%20Method%20con%20la%20oferta%20de%20Navidad%20de%20500%20%E2%82%AC.%20%C2%BFC%C3%B3mo%20reservo%20el%20vale%3F">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M5 18.6A9.8 9.8 0 1 1 9 21.3L2 23l1.9-6"/>
+                <path fill="currentColor" stroke="none" d="M8 6.7c.5-.3 1.4-.2 1.6.1l1 2.5c.3.8-1.3 1.3-1 2a9 9 0 0 0 3.8 3.4c.7.3 1.3-1.8 2-1.5l2.4 1.2c.5.3.1 1.7-.4 2.2-2.7 2.5-8.7-2.1-10.1-6C6.7 9 7 7.5 8 6.7Z"/>
+              </svg>
+              Pedir vale por WhatsApp
+            </a>
+            <a class="gift-link" data-track="regalo_email"
+              href="mailto:gonzalorosae@gmail.com?subject=Vale%20regalo%20de%20Navidad&amp;body=%C2%A1Hola%2C%20Gonzalo%21%20Quiero%20regalar%20The%20British%20Voice%20Method%20con%20la%20oferta%20de%20Navidad%20de%20500%20%E2%82%AC.%20%C2%BFC%C3%B3mo%20reservo%20el%20vale%3F">Por correo</a>
+          </div>
+          <a class="gift-self gift-link" data-track="regalo_propio" target="_blank" rel="noopener"
+            href="https://wa.me/34956079630?text=%C2%A1Hola%2C%20Gonzalo%21%20Me%20interesa%20la%20oferta%20de%20Navidad%20de%20500%20%E2%82%AC%20para%20m%C3%AD.%20%C2%BFC%C3%B3mo%20reservo%20mi%20auditor%C3%ADa%20gratuita%3F">Quiero la oferta para mí</a>
         </div>
       </div>
+
+      <ol class="gift-steps" role="list">
+        <li>
+          <h3>Pides el vale</h3>
+          <p>Escríbeme y te reservo la plaza. Te envío el vale en PDF con tu código de reserva. Puedes imprimirlo o enviarlo por mensaje.</p>
+        </li>
+        <li>
+          <h3>Quien lo recibe decide</h3>
+          <p>Puede canjear el vale hasta el <time datetime="2027-01-31">31 de enero de 2027</time>. Si después de la auditoría prefiere no seguir, cancelo la reserva sin coste.</p>
+        </li>
+        <li>
+          <h3>Empezamos en enero</h3>
+          <p>Si las dos primeras clases no le convencen, te devuelvo el 100 %. Además, incluyo una sesión de repaso un mes después de terminar el programa.</p>
+        </li>
+      </ol>
     </div>
-  </div>
-</section>
+  </section>
+
 
   <!-- ============ PROCESO DE LA AUDITORÍA ============ -->
   <section class="bg-panel">
