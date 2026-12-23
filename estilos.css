@@ -1943,8 +1943,24 @@ section[id], header[id], div[id^="audio"] {
 #calendlyWidget {
   position: relative;
   z-index: 1;
-  min-width: 280px;
   height: 400px;
+}
+
+.cal-abrir {
+  display: block;
+  margin-top: -0.6rem;
+  font-size: 0.85rem;
+  text-align: center;
+  text-decoration: underline;
+}
+
+#desistimiento { scroll-margin-top: 6rem; }
+
+/* En el móvil, el aviso de cookies de Calendly tapaba el calendario y dejaba sus botones fuera de la vista */
+@media (max-width: 560px) {
+  #successView .ok-icon { display: none; }
+  #successView .cal-frame { margin-inline: -1.75rem; }
+  #calendlyWidget { height: min(600px, 72vh); height: min(600px, 72svh); }
 }
 
 .cal-skeleton {
