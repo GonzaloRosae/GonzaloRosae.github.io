@@ -3,7 +3,7 @@
  *
  * Se ejecuta en Google Apps Script, dentro de la cuenta de Google de Gonzalo.
  * Ofrece los huecos libres, guarda cada reserva en Google Calendar con enlace de
- * Meet, invita al alumno y avisa a Gonzalo hasta que pulsa «Enterado».
+ * Meet, invita al alumno y avisa a Gonzalo por correo y con una alarma en Google Calendar.
  *
  * Instalación y mantenimiento: LEEME.md, en esta misma carpeta.
  *
@@ -26,16 +26,12 @@ const AJUSTES_INICIALES = {
   WEB: 'https://gonzalorosae.es',
   FESTIVOS: '01-01 01-06 05-01 08-15 10-12 11-01 12-06 12-08 12-25',   // mes-día. Viernes Santo se calcula solo
   // Días, tramos u horas sueltas, separados por comas: 2027-03-05, 2027-08-01..2027-08-31, 2027-03-08 12:00-14:00
-  DIAS_CERRADOS: '',
-  TELEGRAM_TOKEN: '',        // la clave que da @BotFather. No la publiques.
-  TELEGRAM_CHAT: ''          // lo rellena instalar() cuando le has escrito a tu bot
+  DIAS_CERRADOS: ''
 };
 
 const ZONA = 'Europe/Madrid';
 const MINUTO = 60 * 1000;
 const HORA = 60 * MINUTO;
-const REPETIR_CADA = HORA;     // si no pulsas «Enterado», el aviso se repite
-const MAX_REPETICIONES = 6;
 const DIAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const DIAS_LARGOS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
@@ -50,27 +46,24 @@ function instalar() {
   }
   const props = PropertiesService.getScriptProperties();
   Object.keys(AJUSTES_INICIALES).forEach(clave => {
-    if (clave !== 'TELEGRAM_TOKEN' && !props.getProperty(clave)) props.setProperty(clave, AJUSTES_INICIALES[clave]);
+    if (!props.getProperty(clave)) props.setProperty(clave, AJUSTES_INICIALES[clave]);
   });
-  ['TEMA_NTFY', 'NTFY_TOKEN', 'URL_AGENDA'].forEach(vieja => props.deleteProperty(vieja));
+  // Restos de versiones anteriores, que avisaban por ntfy y Telegram
+  Object.keys(props.getProperties()).filter(k => /^(TEMA_NTFY|NTFY_|URL_AGENDA|TELEGRAM_|aviso_)/.test(k))
+    .forEach(k => props.deleteProperty(k));
 
   leerHorario_(ajuste_('HORARIO'));   // falla aquí si el horario está mal escrito
 
   ScriptApp.getProjectTriggers().forEach(t => {
     if (t.getHandlerFunction() === 'vigilar') ScriptApp.deleteTrigger(t);
   });
-  ScriptApp.newTrigger('vigilar').timeBased().everyMinutes(5).create();
+  ScriptApp.newTrigger('vigilar').timeBased().everyHours(1).create();
 
-  const prueba = { titulo: 'Prueba de la agenda', texto: 'Si lees esto en el móvil, los avisos funcionan.' };
-  const conexion = conectarTelegram_();
-  const estado = conexion.ok ? enviarTelegram_(prueba) : conexion;
-  if (!estado.ok) avisarPorCalendario_(prueba);
+  avisar_('Prueba de la agenda', 'Si suena en el móvil, los avisos funcionan.');
   MailApp.sendEmail(ajuste_('CORREO'), 'Prueba de la agenda de auditorías', 'La agenda puede enviarte correos.');
 
   const huecos = calcularHuecos_(new Date());
-  console.log(estado.ok ? 'TELEGRAM: aviso de prueba enviado desde @' + conexion.bot + '.'
-    : 'TELEGRAM: sin conectar. ' + estado.detalle + ' Mientras tanto, los avisos salen por Google Calendar: '
-      + 'en unos 3 minutos debería sonar uno de prueba.');
+  console.log('Te he mandado un correo de prueba, y en unos 3 minutos debería sonar Google Calendar en el móvil.');
   console.log('Días y horas cerrados: ' + (ajuste_('DIAS_CERRADOS') || 'ninguno'));
   console.log(huecos.length + ' huecos libres. Los primeros: '
     + (huecos.slice(0, 5).map(fechaLarga_).join(' | ') || 'ninguno'));
@@ -282,11 +275,8 @@ function reservar_(d) {
   }
 
   // La cita ya está guardada: un fallo al avisar no debe parecerle un fallo al alumno
-  intentar_(() => avisar_({
-    titulo: 'Nueva auditoría reservada',
-    texto: mayuscula_(fechaLarga_(inicio)) + '. Los datos están en tu calendario y en tu correo.',
-    repetir: true, hasta: inicio.getTime(), cita: privado_(evento).t
-  }));
+  intentar_(() => avisar_('Nueva auditoría reservada',
+    mayuscula_(fechaLarga_(inicio)) + '. Los datos están en tu calendario y en tu correo.'));
   intentar_(() => MailApp.sendEmail({
     to: ajuste_('CORREO'), replyTo: correo,
     subject: 'Nueva auditoría: ' + fechaLarga_(inicio),
@@ -330,10 +320,7 @@ function cancelar_(d) {
   const invitado = (cita.attendees || []).find(a => !a.self) || {};
   Calendar.Events.remove('primary', cita.id, { sendUpdates: 'all' });
   CacheService.getScriptCache().remove('huecos');
-  intentar_(() => olvidarAvisosDe_(d.t));
-  intentar_(() => avisar_({
-    titulo: 'Auditoría cancelada', texto: 'Era ' + fechaLarga_(inicio) + '. El hueco vuelve a estar libre.'
-  }));
+  intentar_(() => avisar_('Auditoría cancelada', 'Era ' + fechaLarga_(inicio) + '. El hueco vuelve a estar libre.'));
   intentar_(() => MailApp.sendEmail(ajuste_('CORREO'), 'Auditoría cancelada: ' + fechaLarga_(inicio),
     (invitado.displayName || 'El alumno') + ' (' + (invitado.email || 'sin correo') + ') ha cancelado desde la web.'));
   return { ok: true };
@@ -350,187 +337,31 @@ function apuntarLista_(d) {
     body: 'Nombre: ' + nombre + '\nCorreo: ' + correo + '\nTemporada: ' + limpiar_(d.temporada, 60)
       + '\nAceptó la política de privacidad el ' + new Date().toISOString()
   });
-  intentar_(() => avisar_({
-    titulo: 'Nueva persona en la lista de espera', texto: 'Tienes los datos en tu correo.',
-    repetir: true, hasta: Date.now() + 24 * HORA
-  }));
+  intentar_(() => avisar_('Nueva persona en la lista de espera', 'Tienes los datos en tu correo.'));
   return { ok: true };
 }
 
 /* ====================================================
    AVISOS A GONZALO
-   Ningún aviso lleva datos del alumno: Telegram es un servicio ajeno.
-   Los pendientes se guardan en las propiedades del script y vigilar()
-   los reintenta o los repite hasta que se pulsa «Enterado».
+   Un evento inmediato que hace sonar la app de Google Calendar en el móvil.
+   El correo con los datos sale aparte, para que un fallo no arrastre al otro.
 ==================================================== */
-function avisar_(a) {
-  const aviso = {
-    id: codigo_(), titulo: a.titulo, texto: a.texto, repetir: !!a.repetir,
-    cita: a.cita || '', hasta: a.hasta || Date.now() + 6 * HORA, veces: 0, ultimo: 0, enCalendario: false
-  };
-  lanzar_(aviso);
-}
-
-/* Si la cita se cancela, deja de insistir en que hay una reserva nueva */
-function olvidarAvisosDe_(t) {
-  const props = PropertiesService.getScriptProperties();
-  const todas = props.getProperties();
-  Object.keys(todas).forEach(k => {
-    if (k.indexOf('aviso_') === 0 && JSON.parse(todas[k]).cita === t) props.deleteProperty(k);
-  });
-}
-
-function lanzar_(aviso) {
-  const props = PropertiesService.getScriptProperties();
-  const clave = 'aviso_' + aviso.id;
-  props.setProperty(clave, JSON.stringify(aviso));   // antes de enviar, por si algo se corta a medias
-  const estado = enviarTelegram_(aviso);
-  if (estado.ok) {
-    aviso.veces++;
-    aviso.ultimo = Date.now();
-  } else {
-    console.warn('Telegram no ha aceptado el aviso: ' + estado.detalle);
-    if (!aviso.enCalendario) aviso.enCalendario = intentar_(() => avisarPorCalendario_(aviso));
-  }
-  if (estado.ok && !aviso.repetir) props.deleteProperty(clave);
-  else if (aviso.veces > 1 && props.getProperty(clave) === null) return;   // «Enterado» llegó mientras tanto
-  else props.setProperty(clave, JSON.stringify(aviso));
-}
-
-function enviarTelegram_(aviso) {
-  const chat = ajuste_('TELEGRAM_CHAT');
-  if (!chat) return { ok: false, detalle: 'Falta conectar tu chat: escribe a tu bot y ejecuta instalar.' };
-  const cuerpo = { chat_id: chat, text: '🔔 ' + aviso.titulo + '\n' + aviso.texto };
-  if (aviso.repetir) {
-    cuerpo.text += '\n\nTe lo recordaré cada hora hasta que pulses «Enterado». Puedo tardar 5 minutos en confirmarlo.';
-    cuerpo.reply_markup = { inline_keyboard: [[{ text: 'Enterado', callback_data: aviso.id }]] };
-  }
-  return telegram_('sendMessage', cuerpo);
-}
-
-function telegram_(metodo, cuerpo, otraClave) {
-  const token = otraClave || claveTelegram_(ajuste_('TELEGRAM_TOKEN'));
-  if (!token) return { ok: false, detalle: 'Falta la clave, o no tiene la forma 123456789:AAE...' };
-  try {
-    const r = UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/' + metodo, {
-      method: 'post', contentType: 'application/json', payload: JSON.stringify(cuerpo), muteHttpExceptions: true
-    });
-    const d = JSON.parse(r.getContentText());
-    return { ok: d.ok === true, resultado: d.result, detalle: d.ok ? '' : 'Telegram responde a ' + metodo + ': ' + d.description + '.' };
-  } catch (err) {
-    return { ok: false, detalle: String(err).split(token).join('***') };   // la clave nunca debe acabar en un registro
-  }
-}
-
-/* Saca la clave aunque se haya copiado con espacios o con la frase de BotFather */
-function claveTelegram_(texto) {
-  const m = /\d{5,}:[\w-]{30,}/.exec(texto || '');
-  return m ? m[0] : '';
-}
-
-/* Comprueba la clave y averigua cuál es tu chat a partir del mensaje que le has mandado al bot.
-   Una clave escrita en el código sustituye a la guardada, pero solo si Telegram la acepta:
-   así una clave revocada que se quedó en el código no pisa a la buena. */
-function conectarTelegram_() {
-  const props = PropertiesService.getScriptProperties();
-  const escrita = claveTelegram_(AJUSTES_INICIALES.TELEGRAM_TOKEN);
-  const guardada = claveTelegram_(props.getProperty('TELEGRAM_TOKEN'));
-  if (AJUSTES_INICIALES.TELEGRAM_TOKEN && !escrita) {
-    console.warn('TELEGRAM: la clave del código no tiene la forma 123456789:AAE... Cópiala entera de BotFather.');
-  }
-  let yo = null;
-  if (escrita && escrita !== guardada) {
-    yo = telegram_('getMe', {}, escrita);
-    if (yo.ok || !guardada) props.setProperty('TELEGRAM_TOKEN', escrita);
-    if (!yo.ok) {
-      console.warn('TELEGRAM: la clave del código no vale. ' + yo.detalle);
-      yo = null;
-    }
-  }
-  if (!yo) yo = telegram_('getMe', {});
-  if (!yo.ok) return { ok: false, detalle: 'La clave guardada no funciona. ' + yo.detalle };
-
-  // Si has cambiado de bot, el chat y los mensajes leídos del anterior ya no sirven
-  const id = String(yo.resultado.id);
-  const anterior = props.getProperty('TELEGRAM_BOT');
-  if (anterior && anterior !== id) {
-    props.setProperty('TELEGRAM_CHAT', '');
-    props.deleteProperty('TELEGRAM_LEIDO');
-  }
-  props.setProperty('TELEGRAM_BOT', id);
-  const bot = yo.resultado.username;
-  if (ajuste_('TELEGRAM_CHAT')) return { ok: true, bot };
-
-  const r = telegram_('getUpdates', { timeout: 0 });
-  if (!r.ok) return { ok: false, detalle: 'La clave de @' + bot + ' vale, pero no puedo leer sus mensajes. ' + r.detalle };
-  const mensaje = r.resultado.map(u => u.message).filter(m => m && m.chat.type === 'private').pop();
-  if (!mensaje) {
-    return {
-      ok: false,
-      detalle: 'La clave vale, pero @' + bot + ' no tiene mensajes tuyos de las últimas 24 horas. '
-        + 'Abre https://t.me/' + bot + ', escríbele «hola» y ejecuta instalar otra vez.'
-    };
-  }
-  props.setProperty('TELEGRAM_CHAT', String(mensaje.chat.id));
-  return { ok: true, bot };
-}
-
-/* Recoge las pulsaciones de «Enterado» */
-function leerEnterados_() {
-  const props = PropertiesService.getScriptProperties();
-  const chat = ajuste_('TELEGRAM_CHAT');
-  if (!chat) return;
-  const r = telegram_('getUpdates', { offset: Number(props.getProperty('TELEGRAM_LEIDO') || 0), timeout: 0 });
-  (r.resultado || []).forEach(u => {
-    props.setProperty('TELEGRAM_LEIDO', String(u.update_id + 1));
-    const pulsado = u.callback_query;
-    if (!pulsado || String(pulsado.from.id) !== chat || !/^[0-9a-f]{32}$/.test(pulsado.data || '')) return;
-    props.deleteProperty('aviso_' + pulsado.data);
-    telegram_('answerCallbackQuery', { callback_query_id: pulsado.id });
-    if (pulsado.message) {
-      telegram_('editMessageText', {
-        chat_id: chat, message_id: pulsado.message.message_id,
-        text: String(pulsado.message.text || '').split('\n\n')[0] + '\n\n✅ Enterado, no insisto más.'
-      });
-    }
-  });
-}
-
-/* Plan B sin terceros: un evento inmediato que hace sonar la app de Google Calendar */
-function avisarPorCalendario_(aviso) {
+function avisar_(titulo, texto) {
   const inicio = new Date(Date.now() + 5 * MINUTO);
   Calendar.Events.insert({
-    summary: '🔔 ' + aviso.titulo, description: aviso.texto, transparency: 'transparent',
+    summary: '🔔 ' + titulo, description: texto, transparency: 'transparent',
     start: { dateTime: inicio.toISOString(), timeZone: ZONA },
     end: { dateTime: new Date(inicio.getTime() + 15 * MINUTO).toISOString(), timeZone: ZONA },
     reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 2 }, { method: 'popup', minutes: 0 }] }
   }, 'primary', { sendUpdates: 'none' });
 }
 
-/* Se ejecuta sola cada 5 minutos */
+/* Se ejecuta sola cada hora: busca alumnos que responden «No» a la invitación en vez de cancelar desde la web */
 function vigilar() {
-  intentar_(leerEnterados_);
-  const todas = PropertiesService.getScriptProperties().getProperties();
-  const ahora = Date.now();
-  const hora = Number(Utilities.formatDate(new Date(), ZONA, 'H'));
-  Object.keys(todas).filter(k => k.indexOf('aviso_') === 0).forEach(clave => {
-    const aviso = JSON.parse(todas[clave]);
-    if (ahora > aviso.hasta || aviso.veces > MAX_REPETICIONES) {
-      PropertiesService.getScriptProperties().deleteProperty(clave);
-    } else if (aviso.veces === 0) {
-      lanzar_(aviso);                                                   // nunca llegó a salir
-    } else if (hora >= 9 && hora < 22 && ahora - aviso.ultimo >= REPETIR_CADA) {
-      lanzar_(aviso);                                                   // salió, pero no lo has visto
-    }
-  });
-
-  // Alumnos que responden «No» a la invitación en vez de cancelar desde la web
   citasFuturas_().filter(c => rechazada_(c) && !privado_(c).avisado).forEach(c => {
+    avisar_('Un alumno no puede venir',
+      'Ha rechazado la invitación de ' + fechaLarga_(inicioDe_(c)) + '. Borra el evento para liberar el hueco.');
     Calendar.Events.patch({ extendedProperties: { private: { avisado: '1' } } }, 'primary', c.id, { sendUpdates: 'none' });
-    avisar_({
-      titulo: 'Un alumno no puede venir',
-      texto: 'Ha rechazado la invitación de ' + fechaLarga_(inicioDe_(c)) + '. Borra el evento para liberar el hueco.'
-    });
   });
 }
 
@@ -541,7 +372,7 @@ function avisarError_(err) {
     props.setProperty('ULTIMO_ERROR', String(Date.now()));
     intentar_(() => MailApp.sendEmail(ajuste_('CORREO'), 'La agenda de la web ha fallado',
       'Error: ' + (err && err.stack ? err.stack : err)));
-    avisar_({ titulo: 'La agenda de la web ha fallado', texto: 'Tienes el detalle en tu correo.' });
+    avisar_('La agenda de la web ha fallado', 'Tienes el detalle en tu correo.');
   });
 }
 
@@ -562,7 +393,7 @@ function contar_() {
   if (llevamos >= Number(ajuste_('MAX_AL_DIA'))) return false;
   props.setProperty('CONTADOR', hoy + '|' + (llevamos + 1));
   if (llevamos + 1 === Number(ajuste_('MAX_AL_DIA'))) {
-    intentar_(() => avisar_({ titulo: 'Tope diario de la agenda alcanzado', texto: 'Hoy no se admiten más solicitudes. Revisa si son reales.' }));
+    intentar_(() => avisar_('Tope diario de la agenda alcanzado', 'Hoy no se admiten más solicitudes. Revisa si son reales.'));
   }
   return true;
 }

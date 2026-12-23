@@ -5,8 +5,8 @@ const path = require('path');
 const vm = require('vm');
 const crypto = require('crypto');
 
-module.exports = function crearSimulador({ ahora, telegram = true, codigo = x => x } = {}) {
-  const s = { registro: [], llamadas: [], bots: {}, props: {}, eventos: [], correos: [], enviados: [], editados: [], recibidos: [], ocupado: [], disparadores: [], examenes: [], cache: {}, reloj: ahora || Date.now(), telegramVa: telegram, correoFalla: false };
+module.exports = function crearSimulador({ ahora } = {}) {
+  const s = { registro: [], props: {}, eventos: [], correos: [], ocupado: [], disparadores: [], examenes: [], cache: {}, reloj: ahora || Date.now(), correoFalla: false };
   const RealDate = Date;
   class Fecha extends RealDate {
     constructor(...a) { a.length ? super(...a) : super(s.reloj); }
@@ -45,26 +45,9 @@ module.exports = function crearSimulador({ ahora, telegram = true, codigo = x =>
         s.correos.push(typeof a === 'object' ? a : { to: a, subject: asunto, body: cuerpo });
       }
     },
-    UrlFetchApp: {
-      fetch(url, o) {
-        const metodo = url.split('/').pop();
-        const cuerpo = JSON.parse(o.payload);
-        if (s.telegramVa === 'lanza') throw new Error('Sin conexión con ' + url);
-        const clave = url.split('/bot')[1].split('/')[0];
-        s.llamadas.push(metodo);
-        let d = { ok: true, result: true };
-        if (!s.telegramVa) d = { ok: false, description: 'Too Many Requests' };
-        else if (!s.bots[clave]) d = { ok: false, description: 'Unauthorized' };
-        else if (metodo === 'getMe') d.result = s.bots[clave];
-        else if (metodo === 'sendMessage') s.enviados.push(cuerpo);
-        else if (metodo === 'editMessageText') s.editados.push(cuerpo);
-        else if (metodo === 'getUpdates') d.result = s.recibidos.filter(u => u.update_id >= (cuerpo.offset || 0));
-        return { getContentText: () => JSON.stringify(d) };
-      }
-    },
     ScriptApp: {
       getProjectTriggers: () => s.disparadores, deleteTrigger: t => { s.disparadores = s.disparadores.filter(x => x !== t); },
-      newTrigger: f => ({ timeBased: () => ({ everyMinutes: () => ({ create: () => s.disparadores.push({ getHandlerFunction: () => f }) }) }) })
+      newTrigger: f => ({ timeBased: () => ({ everyHours: () => ({ create: () => s.disparadores.push({ getHandlerFunction: () => f }) }) }) })
     },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: t => ({ setMimeType: () => t }) },
     Calendar: {
@@ -92,11 +75,11 @@ module.exports = function crearSimulador({ ahora, telegram = true, codigo = x =>
     }
   };
   vm.createContext(contexto);
-  vm.runInContext(codigo(fs.readFileSync(path.join(__dirname, 'Codigo.gs'), 'utf8')), contexto);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, 'Codigo.gs'), 'utf8'), contexto);
   return Object.assign(s, {
     get: p => JSON.parse(contexto.doGet({ parameter: p })),
     post: d => JSON.parse(contexto.doPost({ postData: { contents: typeof d === 'string' ? d : JSON.stringify(d) } })),
     instalar: () => contexto.instalar(), vigilar: () => contexto.vigilar(),
-    avisos: () => Object.keys(s.props).filter(k => k.startsWith('aviso_'))
+    alarmas: () => s.eventos.filter(e => e.summary.startsWith('🔔'))
   });
 };
