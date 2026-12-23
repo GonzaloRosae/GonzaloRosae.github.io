@@ -25,7 +25,8 @@ const AJUSTES_INICIALES = {
   CORREO: 'gonzalorosae@gmail.com',
   WEB: 'https://gonzalorosae.es',
   FESTIVOS: '01-01 01-06 05-01 08-15 10-12 11-01 12-06 12-08 12-25',   // mes-día. Viernes Santo se calcula solo
-  DIAS_CERRADOS: '',         // vacaciones: 2026-12-24, 2027-08-01..2027-08-31
+  // Días, tramos u horas sueltas, separados por comas: 2027-03-05, 2027-08-01..2027-08-31, 2027-03-08 12:00-14:00
+  DIAS_CERRADOS: '',
   TELEGRAM_TOKEN: '',        // la clave que da @BotFather. No la publiques.
   TELEGRAM_CHAT: ''          // lo rellena instalar() cuando le has escrito a tu bot
 };
@@ -70,6 +71,7 @@ function instalar() {
   console.log(estado.ok ? 'TELEGRAM: aviso de prueba enviado a ' + quien + '.'
     : 'TELEGRAM: sin conectar (' + estado.detalle + '). Mientras tanto, los avisos salen por Google Calendar: '
       + 'en unos 3 minutos debería sonar uno de prueba.');
+  console.log('Días y horas cerrados: ' + (ajuste_('DIAS_CERRADOS') || 'ninguno'));
   console.log(huecos.length + ' huecos libres. Los primeros: '
     + (huecos.slice(0, 5).map(fechaLarga_).join(' | ') || 'ninguno'));
 }
@@ -134,6 +136,11 @@ function calcularHuecos_(ahora) {
   const hasta = new Date(ahora.getTime() + (dias + 1) * 24 * HORA);
 
   const ocupado = leerOcupado_(new Date(desde.getTime() - margen), new Date(hasta.getTime() + margen));
+  leerCierres_(ajuste_('DIAS_CERRADOS')).filter(c => c.horas).forEach(c => {
+    const [inicio, fin] = c.horas.map(h => Utilities.parseDate(c.desde + ' ' + h, ZONA, 'yyyy-MM-dd HH:mm').getTime());
+    ocupado.push({ inicio, fin });
+  });
+  const examenes = diasDeExamen_(ahora, hasta);
   const hoy = Utilities.formatDate(ahora, ZONA, 'yyyy-MM-dd').split('-').map(Number);
   const huecos = [];
 
@@ -142,7 +149,7 @@ function calcularHuecos_(ahora) {
     const dia = new Date(Date.UTC(hoy[0], hoy[1] - 1, hoy[2] + i));
     const letra = DIAS[(dia.getUTCDay() + 6) % 7];
     const texto = dia.toISOString().slice(0, 10);
-    if (cerrado_(texto)) continue;
+    if (cerrado_(texto) || examenes[texto]) continue;
     (horario[letra] || []).forEach(([abre, cierra]) => {
       for (let m = abre; m * MINUTO + duracion <= cierra * MINUTO; m += paso) {
         const inicio = Utilities.parseDate(texto + ' ' + dos_(Math.floor(m / 60)) + ':' + dos_(m % 60),
@@ -187,11 +194,33 @@ function leerOcupado_(desde, hasta) {
 function cerrado_(fecha) {
   if (ajuste_('FESTIVOS').split(/[\s,]+/).indexOf(fecha.slice(5)) >= 0) return true;
   if (fecha === viernesSanto_(Number(fecha.slice(0, 4)))) return true;
-  return ajuste_('DIAS_CERRADOS').split(/[\s,]+/).filter(Boolean).some(tramo => {
-    if (!/^\d{4}-\d\d-\d\d(\.\.\d{4}-\d\d-\d\d)?$/.test(tramo)) throw new Error('DIAS_CERRADOS mal escrito en «' + tramo + '»');
-    const [desde, hasta] = tramo.split('..');
-    return fecha >= desde && fecha <= (hasta || desde);
+  return leerCierres_(ajuste_('DIAS_CERRADOS')).some(c => !c.horas && fecha >= c.desde && fecha <= c.hasta);
+}
+
+function leerCierres_(texto) {
+  return texto.split(/[,;\n]/).map(t => t.trim()).filter(Boolean).map(tramo => {
+    const m = /^(\d{4}-\d\d-\d\d)(?:\s*\.\.\s*(\d{4}-\d\d-\d\d)|\s+(\d\d:\d\d)-(\d\d:\d\d))?$/.exec(tramo);
+    if (!m || (m[2] && m[2] < m[1]) || (m[3] && m[4] <= m[3])) throw new Error('DIAS_CERRADOS mal escrito en «' + tramo + '»');
+    return { desde: m[1], hasta: m[2] || m[1], horas: m[3] ? [m[3], m[4]] : null };
   });
+}
+
+/* Exámenes apuntados en tus calendarios (cualquier evento con «examen» en el título): cierra el día
+   anterior y, si el evento es de todo el día, también ese día. Las horas del examen ya salen ocupadas. */
+function diasDeExamen_(desde, hasta) {
+  const dias = {};
+  ajuste_('CALENDARIOS').split(',').map(s => s.trim()).filter(Boolean).forEach(id => {
+    const eventos = Calendar.Events.list(id, {
+      q: 'examen', timeMin: desde.toISOString(), timeMax: new Date(hasta.getTime() + 24 * HORA).toISOString(),
+      singleEvents: true, maxResults: 250
+    }).items || [];
+    eventos.filter(e => /ex[aá]men/i.test(e.summary || '')).forEach(e => {
+      const dia = e.start.date || Utilities.formatDate(new Date(e.start.dateTime), ZONA, 'yyyy-MM-dd');
+      dias[new Date(Date.parse(dia + 'T00:00:00Z') - 24 * HORA).toISOString().slice(0, 10)] = true;
+      if (e.start.date) dias[dia] = true;
+    });
+  });
+  return dias;
 }
 
 /* Dos días antes del Domingo de Pascua (algoritmo gregoriano anónimo) */

@@ -34,10 +34,12 @@ En el proyecto de Apps Script, Configuración del proyecto > Propiedades de la s
 | `DIAS_VISTA` | Días en adelante que se ofrecen | `21` |
 | `CADA_MIN`, `DURACION_MIN`, `MARGEN_MIN` | Frecuencia de huecos, duración y aire entre eventos | `30`, `15`, `10` |
 | `CALENDARIOS` | Calendarios que te ocupan | `primary,otro@gmail.com` |
-| `DIAS_CERRADOS` | Vacaciones y días sueltos sin agenda | `2026-12-24, 2027-08-01..2027-08-31` |
+| `DIAS_CERRADOS` | Días, tramos u horas sueltas sin agenda | `2027-03-05, 2027-08-01..2027-08-31, 2027-03-08 12:00-14:00` |
 | `FESTIVOS` | Festivos fijos, mes y día. Viernes Santo se calcula solo | `01-01 12-25` |
 
 También puedes bloquear días desde el móvil: crea en Google Calendar un evento de esos días marcado como **Ocupado** (los de todo el día se crean como «Disponible»).
+
+Los exámenes se cierran solos: si apuntas en uno de los `CALENDARIOS` un evento con «examen» en el título, la agenda cierra sus horas y todo el día anterior.
 
 ## Cambiar el código
 

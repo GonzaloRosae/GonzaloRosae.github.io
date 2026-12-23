@@ -6,7 +6,7 @@ const vm = require('vm');
 const crypto = require('crypto');
 
 module.exports = function crearSimulador({ ahora, telegram = true } = {}) {
-  const s = { registro: [], props: {}, eventos: [], correos: [], enviados: [], editados: [], recibidos: [], ocupado: [], disparadores: [], cache: {}, reloj: ahora || Date.now(), telegramVa: telegram, correoFalla: false };
+  const s = { registro: [], props: {}, eventos: [], correos: [], enviados: [], editados: [], recibidos: [], ocupado: [], disparadores: [], examenes: [], cache: {}, reloj: ahora || Date.now(), telegramVa: telegram, correoFalla: false };
   const RealDate = Date;
   class Fecha extends RealDate {
     constructor(...a) { a.length ? super(...a) : super(s.reloj); }
@@ -79,7 +79,9 @@ module.exports = function crearSimulador({ ahora, telegram = true } = {}) {
           s.eventos.push(ev);
           return ev;
         },
-        list: () => ({ items: s.eventos.filter(e => e.extendedProperties && RealDate.parse(e.end.dateTime) > s.reloj) }),
+        list: (cal, o) => ({
+          items: o.q ? s.examenes : s.eventos.filter(e => e.extendedProperties && RealDate.parse(e.end.dateTime) > s.reloj)
+        }),
         remove(cal, id) { s.eventos = s.eventos.filter(e => e.id !== id); },
         patch(c, cal, id) { Object.assign(s.eventos.find(e => e.id === id).extendedProperties.private, c.extendedProperties.private); }
       }

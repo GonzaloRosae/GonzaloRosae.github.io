@@ -180,3 +180,27 @@ test('hay un tope diario común a reservas y lista de espera', () => {
   s.reloj += 24 * HORA;
   assert.ok(alta(16).ok);
 });
+
+test('cierra horas sueltas y el día anterior a cada examen del calendario', () => {
+  const s = nueva();
+  s.props.DIAS_CERRADOS = '2027-01-13 12:15-13:15, 2027-01-18';
+  s.examenes.push(
+    { summary: 'Examen de fonética', start: { dateTime: '2027-01-21T12:00:00+01:00' } },
+    { summary: 'EXÁMENES finales', start: { date: '2027-01-26' } },
+    { summary: 'Comprar libro', description: 'para el examen', start: { date: '2027-01-15' } });
+  const h = s.get({ accion: 'huecos' }).huecos;
+  const hay = f => h.includes(new Date(f + ':00+01:00').toISOString());
+  const dia = d => h.some(x => x.startsWith(d));
+  assert.ok(hay('2027-01-13T11:30') && !hay('2027-01-13T12:00') && !hay('2027-01-13T12:30') && hay('2027-01-13T16:00'));
+  assert.ok(!dia('2027-01-18') && !dia('2027-01-20') && dia('2027-01-21'));
+  assert.ok(!dia('2027-01-25') && !dia('2027-01-26'));
+  assert.ok(dia('2027-01-14') && dia('2027-01-15'));
+});
+
+test('un cierre mal escrito se detecta al instalar', () => {
+  const s = nueva();
+  ['2027-1-5', '2027-01-05 14:00-12:00', '2027-01-09..2027-01-05'].forEach(x => {
+    s.props.DIAS_CERRADOS = x;
+    assert.throws(() => s.instalar(), /DIAS_CERRADOS mal escrito/);
+  });
+});
