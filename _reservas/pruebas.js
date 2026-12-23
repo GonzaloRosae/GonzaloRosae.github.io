@@ -8,7 +8,20 @@ const simular = require('./simulador.js');
 const LUNES = Date.parse('2027-01-11T09:00:00+01:00');
 const HORA = 3600e3;
 const rid = () => crypto.randomBytes(16).toString('hex');
-const nueva = op => { const s = simular({ ahora: LUNES, ...op }); s.instalar(); s.ntfy.length = 0; s.correos.length = 0; return s; };
+const CHAT = 777;
+const nueva = op => {
+  const s = simular({ ahora: LUNES, ...op });
+  s.props.TELEGRAM_TOKEN = 'SECRETO';
+  s.recibidos.push({ update_id: 1, message: { chat: { id: CHAT, type: 'private', first_name: 'Gonzalo' } } });
+  s.instalar();
+  s.primerAviso = s.enviados[0];
+  s.enviados.length = 0; s.correos.length = 0;
+  return s;
+};
+const pulsar = (s, mensaje, de = CHAT) => s.recibidos.push({
+  update_id: s.recibidos.length + 1,
+  callback_query: { id: 'q', from: { id: de }, data: mensaje.reply_markup.inline_keyboard[0][0].callback_data, message: { message_id: 5, text: mensaje.text } }
+});
 const pedir = (inicio, extra) => ({ accion: 'reservar', inicio, nombre: 'Ana', correo: 'ana@example.com', nivel: 'c1', rid: rid(), web: '', ...extra });
 
 test('los huecos respetan horario, antelación, margen y cambio de hora', () => {
@@ -21,22 +34,21 @@ test('los huecos respetan horario, antelación, margen y cambio de hora', () => 
   ['16:00', '16:30'].forEach(u => assert.ok(!h.includes(`2027-01-12T${u}:00.000Z`)));   // 17:00 ocupado y 17:30 sin margen
   assert.ok(!h.some(x => [0, 6].includes(new Date(x).getUTCDay())));
 
-  const marzo = simular({ ahora: Date.parse('2027-03-25T09:00:00+01:00') }); marzo.instalar();
+  const marzo = simular({ ahora: Date.parse('2027-03-25T09:00:00+01:00') }); marzo.props.FESTIVOS = '12-25'; marzo.instalar();
   const m = marzo.get({ accion: 'huecos' }).huecos;
-  assert.ok(m.includes('2027-03-26T09:00:00.000Z'));           // viernes 10:00 en invierno
   assert.ok(m.includes('2027-03-29T08:00:00.000Z'));           // lunes 10:00 ya en verano
   assert.equal(new Set(m).size, m.length);
 });
 
-test('reservar crea la cita, avisa por ntfy sin datos personales y manda correo', () => {
+test('reservar crea la cita, avisa por Telegram sin datos personales y manda correo', () => {
   const s = nueva();
   const r = s.post(pedir('2027-01-12T09:00:00.000Z'));
   assert.ok(r.ok && r.meet && r.t);
   assert.equal(s.eventos.length, 1);
   assert.equal(s.eventos[0].opciones.sendUpdates, 'all');
-  assert.equal(s.ntfy[0].priority, 5);
-  assert.match(s.ntfy[0].message, /^Martes 12 de enero a las 10:00/);
-  assert.ok(!/ana/i.test(JSON.stringify(s.ntfy)));
+  assert.equal(s.enviados[0].chat_id, String(CHAT));
+  assert.match(s.enviados[0].text, /Martes 12 de enero a las 10:00/);
+  assert.ok(!/ana/i.test(JSON.stringify(s.enviados)));
   assert.match(s.correos[0].body, /ana@example\.com/);
   assert.ok(!s.get({ accion: 'huecos' }).huecos.includes('2027-01-12T09:00:00.000Z'));
 });
@@ -68,13 +80,14 @@ test('rechaza datos falsos, huecos inventados y robots', () => {
 test('repite el aviso cada hora de día hasta pulsar «Enterado»', () => {
   const s = nueva();
   s.post(pedir('2027-01-15T09:00:00.000Z'));
-  s.vigilar(); assert.equal(s.ntfy.length, 1);
-  s.reloj += HORA; s.vigilar(); assert.equal(s.ntfy.length, 2);
-  s.reloj = Date.parse('2027-01-12T02:00:00+01:00'); s.vigilar(); assert.equal(s.ntfy.length, 2);
-  s.reloj = Date.parse('2027-01-12T09:05:00+01:00'); s.vigilar(); assert.equal(s.ntfy.length, 3);
-  const url = new URL(s.ntfy[2].actions[0].url);
-  assert.ok(s.get(Object.fromEntries(url.searchParams)).ok);
-  s.reloj += 5 * HORA; s.vigilar(); assert.equal(s.ntfy.length, 3);
+  s.vigilar(); assert.equal(s.enviados.length, 1);
+  s.reloj += HORA; s.vigilar(); assert.equal(s.enviados.length, 2);
+  s.reloj = Date.parse('2027-01-12T02:00:00+01:00'); s.vigilar(); assert.equal(s.enviados.length, 2);
+  pulsar(s, s.enviados[1], 999);                               // otra persona no puede silenciarlo
+  s.reloj = Date.parse('2027-01-12T09:05:00+01:00'); s.vigilar(); assert.equal(s.enviados.length, 3);
+  pulsar(s, s.enviados[2]);
+  s.reloj += 5 * HORA; s.vigilar(); assert.equal(s.enviados.length, 3);
+  assert.match(s.editados[0].text, /✅ Enterado/);
   assert.equal(s.avisos().length, 0);
 });
 
@@ -82,20 +95,45 @@ test('nunca repite más de seis veces', () => {
   const s = nueva();
   s.post(pedir('2027-01-29T09:00:00.000Z'));
   for (let i = 0; i < 100; i++) { s.reloj += HORA; s.vigilar(); }
-  assert.equal(s.ntfy.length, 7);
+  assert.equal(s.enviados.length, 7);
   assert.equal(s.avisos().length, 0);
 });
 
-test('si ntfy falla, suena Google Calendar y se reintenta', () => {
-  const s = nueva({ ntfy: 429 });
-  s.eventos.length = 0; s.ntfy.length = 0;
+test('si Telegram falla, suena Google Calendar y se reintenta sin filtrar la clave', () => {
+  const s = nueva();
+  s.telegramVa = 'lanza';
   assert.ok(s.post(pedir('2027-01-12T09:00:00.000Z')).ok);
-  const alarma = () => s.eventos.filter(e => e.summary.startsWith('🔔'));
-  assert.equal(alarma().length, 1);
+  const alarmas = () => s.eventos.filter(e => e.summary.startsWith('🔔')).length;
+  assert.equal(alarmas(), 1);
   s.reloj += 5 * 60e3; s.vigilar();
-  assert.equal(alarma().length, 1);
-  s.estadoNtfy = 200; s.vigilar(); s.vigilar();
-  assert.equal(s.ntfy.length, 3);
+  assert.equal(alarmas(), 1);
+  s.telegramVa = true; s.vigilar(); s.vigilar();
+  assert.equal(s.enviados.length, 1);
+  assert.ok(!s.registro.join().includes('SECRETO'));
+});
+
+test('instalar conecta Telegram solo, o prueba con Google Calendar si no está', () => {
+  const s = nueva();
+  assert.match(s.primerAviso.text, /Prueba de la agenda/);
+  assert.equal(s.props.TELEGRAM_CHAT, String(CHAT));
+  assert.equal(s.eventos.length, 0);
+  const sin = simular({ ahora: LUNES }); sin.props.TEMA_NTFY = 'viejo'; sin.instalar(); sin.instalar();
+  assert.equal(sin.eventos.length, 2);
+  assert.equal(sin.disparadores.length, 1);
+  assert.ok(!('TEMA_NTFY' in sin.props));
+});
+
+test('no ofrece festivos ni días cerrados', () => {
+  const dias = s => new Set(s.get({ accion: 'huecos' }).huecos.map(h => h.slice(0, 10)));
+  const navidad = nueva({ ahora: Date.parse('2026-12-23T12:00:00+01:00') });
+  navidad.props.DIAS_CERRADOS = '2026-12-24, 2026-12-28..2026-12-30';
+  const d = dias(navidad);
+  ['2026-12-24', '2026-12-25', '2026-12-28', '2026-12-30', '2027-01-01', '2027-01-06'].forEach(x => assert.ok(!d.has(x), x));
+  assert.ok(d.has('2026-12-31') && d.has('2027-01-05'));
+  const pascua = dias(nueva({ ahora: Date.parse('2027-03-20T12:00:00+01:00') }));
+  assert.ok(!pascua.has('2027-03-26') && pascua.has('2027-03-25'));
+  const p28 = dias(nueva({ ahora: Date.parse('2028-04-05T12:00:00+02:00') }));
+  assert.ok(!p28.has('2028-04-14') && p28.has('2028-04-13'));
 });
 
 test('si falla el correo, la reserva sigue en pie; en la lista de espera se avisa del fallo', () => {
@@ -114,7 +152,7 @@ test('cancelar libera el hueco y deja de insistir', () => {
   assert.equal(s.get({ accion: 'cita', t: r.t }).error, 'no_existe');
   assert.ok(s.get({ accion: 'huecos' }).huecos.includes('2027-01-12T09:00:00.000Z'));
   assert.equal(s.avisos().length, 0);
-  assert.equal(s.ntfy.at(-1).title, 'Auditoría cancelada');
+  assert.equal(s.enviados.at(-1).text.split('\n')[0], '🔔 Auditoría cancelada');
 });
 
 test('avisa una sola vez si el alumno rechaza la invitación', () => {
@@ -122,7 +160,7 @@ test('avisa una sola vez si el alumno rechaza la invitación', () => {
   s.post(pedir('2027-01-15T09:00:00.000Z'));
   s.eventos[0].attendees[0].responseStatus = 'declined';
   s.vigilar(); s.vigilar();
-  assert.equal(s.ntfy.filter(n => /no puede venir/.test(n.title)).length, 1);
+  assert.equal(s.enviados.filter(n => /no puede venir/.test(n.text)).length, 1);
 });
 
 test('si no puede leer el calendario no ofrece huecos y avisa una vez', () => {

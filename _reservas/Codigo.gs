@@ -24,8 +24,10 @@ const AJUSTES_INICIALES = {
   MAX_AL_DIA: '15',          // tope diario de solicitudes, contra abusos
   CORREO: 'gonzalorosae@gmail.com',
   WEB: 'https://gonzalorosae.es',
-  TEMA_NTFY: '',             // si está vacío, instalar() inventa uno. No lo publiques.
-  NTFY_TOKEN: ''             // opcional: token de una cuenta gratuita de ntfy
+  FESTIVOS: '01-01 01-06 05-01 08-15 10-12 11-01 12-06 12-08 12-25',   // mes-día. Viernes Santo se calcula solo
+  DIAS_CERRADOS: '',         // vacaciones: 2026-12-24, 2027-08-01..2027-08-31
+  TELEGRAM_TOKEN: '',        // la clave que da @BotFather. No la publiques.
+  TELEGRAM_CHAT: ''          // lo rellena instalar() cuando le has escrito a tu bot
 };
 
 const ZONA = 'Europe/Madrid';
@@ -47,9 +49,9 @@ function instalar() {
   }
   const props = PropertiesService.getScriptProperties();
   Object.keys(AJUSTES_INICIALES).forEach(clave => {
-    if (props.getProperty(clave) === null) props.setProperty(clave, AJUSTES_INICIALES[clave]);
+    if (!props.getProperty(clave)) props.setProperty(clave, AJUSTES_INICIALES[clave]);
   });
-  if (!props.getProperty('TEMA_NTFY')) props.setProperty('TEMA_NTFY', 'auditorias-' + codigo_());
+  ['TEMA_NTFY', 'NTFY_TOKEN', 'URL_AGENDA'].forEach(vieja => props.deleteProperty(vieja));
 
   leerHorario_(ajuste_('HORARIO'));   // falla aquí si el horario está mal escrito
 
@@ -58,17 +60,16 @@ function instalar() {
   });
   ScriptApp.newTrigger('vigilar').timeBased().everyMinutes(5).create();
 
-  const estado = enviarNtfy_({
-    titulo: 'Prueba de la agenda',
-    texto: 'Si lees esto en el móvil, los avisos funcionan.'
-  });
-  MailApp.sendEmail(ajuste_('CORREO'), 'Prueba de la agenda de auditorías',
-    'La agenda puede enviarte correos. Tema de ntfy: ' + ajuste_('TEMA_NTFY'));
+  const prueba = { titulo: 'Prueba de la agenda', texto: 'Si lees esto en el móvil, los avisos funcionan.' };
+  const quien = conectarTelegram_();
+  const estado = enviarTelegram_(prueba);
+  if (!estado.ok) avisarPorCalendario_(prueba);
+  MailApp.sendEmail(ajuste_('CORREO'), 'Prueba de la agenda de auditorías', 'La agenda puede enviarte correos.');
 
   const huecos = calcularHuecos_(new Date());
-  console.log('Tema de ntfy: ' + ajuste_('TEMA_NTFY'));
-  console.log(estado.ok ? 'Aviso de prueba enviado a ntfy.'
-    : 'ntfy no ha aceptado el aviso (' + estado.detalle + '). Se usará Google Calendar como aviso de reserva.');
+  console.log(estado.ok ? 'TELEGRAM: aviso de prueba enviado a ' + quien + '.'
+    : 'TELEGRAM: sin conectar (' + estado.detalle + '). Mientras tanto, los avisos salen por Google Calendar: '
+      + 'en unos 3 minutos debería sonar uno de prueba.');
   console.log(huecos.length + ' huecos libres. Los primeros: '
     + (huecos.slice(0, 5).map(fechaLarga_).join(' | ') || 'ninguno'));
 }
@@ -90,12 +91,6 @@ function doGet(e) {
       const cita = buscarCita_(p.t);
       return cita ? { ok: true, inicio: inicioDe_(cita).toISOString() } : { ok: false, error: 'no_existe' };
     }
-    if (p.accion === 'enterado') {
-      if (/^[0-9a-f]{32}$/.test(p.id || '')) {
-        PropertiesService.getScriptProperties().deleteProperty('aviso_' + p.id);
-      }
-      return { ok: true };
-    }
     return { ok: false, error: 'accion' };
   });
 }
@@ -116,7 +111,6 @@ function doPost(e) {
 function atender_(e, hacer) {
   let respuesta;
   try {
-    recordarUrl_();
     respuesta = hacer();
   } catch (err) {
     console.error(err && err.stack ? err.stack : String(err));
@@ -148,6 +142,7 @@ function calcularHuecos_(ahora) {
     const dia = new Date(Date.UTC(hoy[0], hoy[1] - 1, hoy[2] + i));
     const letra = DIAS[(dia.getUTCDay() + 6) % 7];
     const texto = dia.toISOString().slice(0, 10);
+    if (cerrado_(texto)) continue;
     (horario[letra] || []).forEach(([abre, cierra]) => {
       for (let m = abre; m * MINUTO + duracion <= cierra * MINUTO; m += paso) {
         const inicio = Utilities.parseDate(texto + ' ' + dos_(Math.floor(m / 60)) + ':' + dos_(m % 60),
@@ -186,6 +181,26 @@ function leerOcupado_(desde, hasta) {
     (cal.busy || []).forEach(b => ocupado.push({ inicio: Date.parse(b.start), fin: Date.parse(b.end) }));
   });
   return ocupado;
+}
+
+/* Festivos nacionales, Viernes Santo y los días que hayas cerrado tú. Recibe y compara fechas aaaa-mm-dd */
+function cerrado_(fecha) {
+  if (ajuste_('FESTIVOS').split(/[\s,]+/).indexOf(fecha.slice(5)) >= 0) return true;
+  if (fecha === viernesSanto_(Number(fecha.slice(0, 4)))) return true;
+  return ajuste_('DIAS_CERRADOS').split(/[\s,]+/).filter(Boolean).some(tramo => {
+    if (!/^\d{4}-\d\d-\d\d(\.\.\d{4}-\d\d-\d\d)?$/.test(tramo)) throw new Error('DIAS_CERRADOS mal escrito en «' + tramo + '»');
+    const [desde, hasta] = tramo.split('..');
+    return fecha >= desde && fecha <= (hasta || desde);
+  });
+}
+
+/* Dos días antes del Domingo de Pascua (algoritmo gregoriano anónimo) */
+function viernesSanto_(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100;
+  const h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+  const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - (c % 4)) % 7;
+  const n = h + l - 7 * Math.floor((a + 11 * h + 22 * l) / 451) + 114;
+  return new Date(Date.UTC(y, Math.floor(n / 31) - 1, (n % 31) + 1 - 2)).toISOString().slice(0, 10);
 }
 
 function leerHorario_(texto) {
@@ -241,7 +256,7 @@ function reservar_(d) {
   intentar_(() => avisar_({
     titulo: 'Nueva auditoría reservada',
     texto: mayuscula_(fechaLarga_(inicio)) + '. Los datos están en tu calendario y en tu correo.',
-    dia: inicio, repetir: true, hasta: inicio.getTime(), cita: privado_(evento).t
+    repetir: true, hasta: inicio.getTime(), cita: privado_(evento).t
   }));
   intentar_(() => MailApp.sendEmail({
     to: ajuste_('CORREO'), replyTo: correo,
@@ -288,7 +303,7 @@ function cancelar_(d) {
   CacheService.getScriptCache().remove('huecos');
   intentar_(() => olvidarAvisosDe_(d.t));
   intentar_(() => avisar_({
-    titulo: 'Auditoría cancelada', texto: 'Era ' + fechaLarga_(inicio) + '. El hueco vuelve a estar libre.', dia: inicio
+    titulo: 'Auditoría cancelada', texto: 'Era ' + fechaLarga_(inicio) + '. El hueco vuelve a estar libre.'
   }));
   intentar_(() => MailApp.sendEmail(ajuste_('CORREO'), 'Auditoría cancelada: ' + fechaLarga_(inicio),
     (invitado.displayName || 'El alumno') + ' (' + (invitado.email || 'sin correo') + ') ha cancelado desde la web.'));
@@ -315,14 +330,13 @@ function apuntarLista_(d) {
 
 /* ====================================================
    AVISOS A GONZALO
-   Ningún aviso lleva datos del alumno: ntfy es un servicio ajeno.
+   Ningún aviso lleva datos del alumno: Telegram es un servicio ajeno.
    Los pendientes se guardan en las propiedades del script y vigilar()
    los reintenta o los repite hasta que se pulsa «Enterado».
 ==================================================== */
 function avisar_(a) {
   const aviso = {
     id: codigo_(), titulo: a.titulo, texto: a.texto, repetir: !!a.repetir,
-    dia: a.dia ? Utilities.formatDate(a.dia, ZONA, 'yyyy/M/d') : '',
     cita: a.cita || '', hasta: a.hasta || Date.now() + 6 * HORA, veces: 0, ultimo: 0, enCalendario: false
   };
   lanzar_(aviso);
@@ -341,12 +355,12 @@ function lanzar_(aviso) {
   const props = PropertiesService.getScriptProperties();
   const clave = 'aviso_' + aviso.id;
   props.setProperty(clave, JSON.stringify(aviso));   // antes de enviar, por si algo se corta a medias
-  const estado = enviarNtfy_(aviso);
+  const estado = enviarTelegram_(aviso);
   if (estado.ok) {
     aviso.veces++;
     aviso.ultimo = Date.now();
   } else {
-    console.warn('ntfy no ha aceptado el aviso: ' + estado.detalle);
+    console.warn('Telegram no ha aceptado el aviso: ' + estado.detalle);
     if (!aviso.enCalendario) aviso.enCalendario = intentar_(() => avisarPorCalendario_(aviso));
   }
   if (estado.ok && !aviso.repetir) props.deleteProperty(clave);
@@ -354,32 +368,61 @@ function lanzar_(aviso) {
   else props.setProperty(clave, JSON.stringify(aviso));
 }
 
-function enviarNtfy_(aviso) {
-  const hora = Number(Utilities.formatDate(new Date(), ZONA, 'H'));
-  const cuerpo = {
-    topic: ajuste_('TEMA_NTFY'), title: aviso.titulo, message: aviso.texto,
-    priority: hora >= 9 && hora < 22 ? 5 : 4, tags: ['calendar']
-  };
-  if (aviso.dia) cuerpo.click = 'https://calendar.google.com/calendar/r/day/' + aviso.dia;
-  const url = PropertiesService.getScriptProperties().getProperty('URL_AGENDA');
-  if (aviso.repetir && url) {
-    cuerpo.actions = [{
-      action: 'http', label: 'Enterado', method: 'GET', clear: true,
-      url: url + '?accion=enterado&id=' + aviso.id
-    }];
+function enviarTelegram_(aviso) {
+  const chat = ajuste_('TELEGRAM_CHAT');
+  if (!chat) return { ok: false, detalle: 'falta TELEGRAM_TOKEN o escribirle a tu bot' };
+  const cuerpo = { chat_id: chat, text: '🔔 ' + aviso.titulo + '\n' + aviso.texto };
+  if (aviso.repetir) {
+    cuerpo.text += '\n\nTe lo recordaré cada hora hasta que pulses «Enterado». Puedo tardar 5 minutos en confirmarlo.';
+    cuerpo.reply_markup = { inline_keyboard: [[{ text: 'Enterado', callback_data: aviso.id }]] };
   }
-  const opciones = {
-    method: 'post', contentType: 'application/json', payload: JSON.stringify(cuerpo), muteHttpExceptions: true
-  };
-  const token = ajuste_('NTFY_TOKEN');
-  if (token) opciones.headers = { Authorization: 'Bearer ' + token };
+  return telegram_('sendMessage', cuerpo);
+}
+
+function telegram_(metodo, cuerpo) {
+  const token = ajuste_('TELEGRAM_TOKEN');
+  if (!token) return { ok: false, detalle: 'falta TELEGRAM_TOKEN' };
   try {
-    const r = UrlFetchApp.fetch('https://ntfy.sh/', opciones);
-    const estado = r.getResponseCode();
-    return { ok: estado >= 200 && estado < 300, detalle: 'respuesta ' + estado };
+    const r = UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/' + metodo, {
+      method: 'post', contentType: 'application/json', payload: JSON.stringify(cuerpo), muteHttpExceptions: true
+    });
+    const d = JSON.parse(r.getContentText());
+    return { ok: d.ok === true, resultado: d.result, detalle: d.ok ? '' : 'Telegram responde: ' + d.description };
   } catch (err) {
-    return { ok: false, detalle: String(err) };
+    return { ok: false, detalle: String(err).split(token).join('***') };   // la clave nunca debe acabar en un registro
   }
+}
+
+/* Averigua cuál es tu chat a partir del mensaje que le has mandado al bot */
+function conectarTelegram_() {
+  const props = PropertiesService.getScriptProperties();
+  if (ajuste_('TELEGRAM_CHAT')) return 'tu chat';
+  const r = telegram_('getUpdates', { timeout: 0 });
+  const mensaje = (r.resultado || []).map(u => u.message).filter(m => m && m.chat.type === 'private').pop();
+  if (!mensaje) return '';
+  props.setProperty('TELEGRAM_CHAT', String(mensaje.chat.id));
+  return mensaje.chat.first_name || 'tu chat';
+}
+
+/* Recoge las pulsaciones de «Enterado» */
+function leerEnterados_() {
+  const props = PropertiesService.getScriptProperties();
+  const chat = ajuste_('TELEGRAM_CHAT');
+  if (!chat) return;
+  const r = telegram_('getUpdates', { offset: Number(props.getProperty('TELEGRAM_LEIDO') || 0), timeout: 0 });
+  (r.resultado || []).forEach(u => {
+    props.setProperty('TELEGRAM_LEIDO', String(u.update_id + 1));
+    const pulsado = u.callback_query;
+    if (!pulsado || String(pulsado.from.id) !== chat || !/^[0-9a-f]{32}$/.test(pulsado.data || '')) return;
+    props.deleteProperty('aviso_' + pulsado.data);
+    telegram_('answerCallbackQuery', { callback_query_id: pulsado.id });
+    if (pulsado.message) {
+      telegram_('editMessageText', {
+        chat_id: chat, message_id: pulsado.message.message_id,
+        text: String(pulsado.message.text || '').split('\n\n')[0] + '\n\n✅ Enterado, no insisto más.'
+      });
+    }
+  });
 }
 
 /* Plan B sin terceros: un evento inmediato que hace sonar la app de Google Calendar */
@@ -395,6 +438,7 @@ function avisarPorCalendario_(aviso) {
 
 /* Se ejecuta sola cada 5 minutos */
 function vigilar() {
+  intentar_(leerEnterados_);
   const todas = PropertiesService.getScriptProperties().getProperties();
   const ahora = Date.now();
   const hora = Number(Utilities.formatDate(new Date(), ZONA, 'H'));
@@ -414,8 +458,7 @@ function vigilar() {
     Calendar.Events.patch({ extendedProperties: { private: { avisado: '1' } } }, 'primary', c.id, { sendUpdates: 'none' });
     avisar_({
       titulo: 'Un alumno no puede venir',
-      texto: 'Ha rechazado la invitación de ' + fechaLarga_(inicioDe_(c)) + '. Borra el evento para liberar el hueco.',
-      dia: inicioDe_(c)
+      texto: 'Ha rechazado la invitación de ' + fechaLarga_(inicioDe_(c)) + '. Borra el evento para liberar el hueco.'
     });
   });
 }
@@ -437,12 +480,6 @@ function avisarError_(err) {
 function ajuste_(clave) {
   const v = PropertiesService.getScriptProperties().getProperty(clave);
   return v === null ? AJUSTES_INICIALES[clave] : v;
-}
-
-function recordarUrl_() {
-  const url = ScriptApp.getService().getUrl();
-  const props = PropertiesService.getScriptProperties();
-  if (url && /\/exec$/.test(url) && props.getProperty('URL_AGENDA') !== url) props.setProperty('URL_AGENDA', url);
 }
 
 /* Tope diario común a reservas y lista de espera. Devuelve false si ya se ha alcanzado */

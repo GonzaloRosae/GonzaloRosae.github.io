@@ -5,8 +5,8 @@ const path = require('path');
 const vm = require('vm');
 const crypto = require('crypto');
 
-module.exports = function crearSimulador({ ahora, ntfy = 200 } = {}) {
-  const s = { props: {}, eventos: [], correos: [], ntfy: [], ocupado: [], disparadores: [], cache: {}, reloj: ahora || Date.now(), estadoNtfy: ntfy, correoFalla: false };
+module.exports = function crearSimulador({ ahora, telegram = true } = {}) {
+  const s = { registro: [], props: {}, eventos: [], correos: [], enviados: [], editados: [], recibidos: [], ocupado: [], disparadores: [], cache: {}, reloj: ahora || Date.now(), telegramVa: telegram, correoFalla: false };
   const RealDate = Date;
   class Fecha extends RealDate {
     constructor(...a) { a.length ? super(...a) : super(s.reloj); }
@@ -34,7 +34,7 @@ module.exports = function crearSimulador({ ahora, ntfy = 200 } = {}) {
     getProperties: () => ({ ...s.props })
   };
   const contexto = {
-    console: { log() { }, warn() { }, error() { } }, Date: Fecha,
+    console: { log: t => s.registro.push(t), warn: t => s.registro.push(t), error: t => s.registro.push(t) }, Date: Fecha,
     PropertiesService: { getScriptProperties: () => props },
     CacheService: { getScriptCache: () => ({ get: k => s.cache[k] || null, put: (k, v) => { s.cache[k] = v; }, remove: k => { delete s.cache[k]; } }) },
     LockService: { getScriptLock: () => ({ waitLock() { }, releaseLock() { } }) },
@@ -45,9 +45,20 @@ module.exports = function crearSimulador({ ahora, ntfy = 200 } = {}) {
         s.correos.push(typeof a === 'object' ? a : { to: a, subject: asunto, body: cuerpo });
       }
     },
-    UrlFetchApp: { fetch(url, o) { s.ntfy.push(JSON.parse(o.payload)); return { getResponseCode: () => s.estadoNtfy }; } },
+    UrlFetchApp: {
+      fetch(url, o) {
+        const metodo = url.split('/').pop();
+        const cuerpo = JSON.parse(o.payload);
+        if (s.telegramVa === 'lanza') throw new Error('Sin conexión con ' + url);
+        let d = { ok: true, result: true };
+        if (!s.telegramVa) d = { ok: false, description: 'Too Many Requests' };
+        else if (metodo === 'sendMessage') s.enviados.push(cuerpo);
+        else if (metodo === 'editMessageText') s.editados.push(cuerpo);
+        else if (metodo === 'getUpdates') d.result = s.recibidos.filter(u => u.update_id >= (cuerpo.offset || 0));
+        return { getContentText: () => JSON.stringify(d) };
+      }
+    },
     ScriptApp: {
-      getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/PRUEBA/exec' }),
       getProjectTriggers: () => s.disparadores, deleteTrigger: t => { s.disparadores = s.disparadores.filter(x => x !== t); },
       newTrigger: f => ({ timeBased: () => ({ everyMinutes: () => ({ create: () => s.disparadores.push({ getHandlerFunction: () => f }) }) }) })
     },
