@@ -41,6 +41,8 @@ También puedes bloquear días desde el móvil: crea en Google Calendar un event
 
 Los exámenes se cierran solos: si apuntas en uno de los `CALENDARIOS` un evento con «examen» en el título, la agenda cierra sus horas y todo el día anterior.
 
+Si cambias de bot o revocas la clave, pon la nueva en la propiedad `TELEGRAM_TOKEN`, escribe «hola» al bot y ejecuta `instalar`. El registro dice qué falla si no conecta.
+
 ## Cambiar el código
 
 Pega la versión nueva y ve a Implementar > **Gestionar implementaciones** > lápiz > Versión: nueva. Si creas una implementación nueva, cambia la dirección y la web deja de funcionar.

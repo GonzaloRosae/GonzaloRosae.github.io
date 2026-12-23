@@ -9,10 +9,15 @@ const LUNES = Date.parse('2027-01-11T09:00:00+01:00');
 const HORA = 3600e3;
 const rid = () => crypto.randomBytes(16).toString('hex');
 const CHAT = 777;
+const CLAVE = '123456789:' + 'A'.repeat(35);
+const OTRA = '987654321:' + 'B'.repeat(35);
+const BOTS = { [CLAVE]: { id: 1, username: 'uno_bot' }, [OTRA]: { id: 2, username: 'dos_bot' } };
+const HOLA = { update_id: 1, message: { chat: { id: CHAT, type: 'private', first_name: 'Gonzalo' } } };
 const nueva = op => {
   const s = simular({ ahora: LUNES, ...op });
-  s.props.TELEGRAM_TOKEN = 'SECRETO';
-  s.recibidos.push({ update_id: 1, message: { chat: { id: CHAT, type: 'private', first_name: 'Gonzalo' } } });
+  s.props.TELEGRAM_TOKEN = CLAVE;
+  Object.assign(s.bots, BOTS);
+  s.recibidos.push(HOLA);
   s.instalar();
   s.primerAviso = s.enviados[0];
   s.enviados.length = 0; s.correos.length = 0;
@@ -109,7 +114,7 @@ test('si Telegram falla, suena Google Calendar y se reintenta sin filtrar la cla
   assert.equal(alarmas(), 1);
   s.telegramVa = true; s.vigilar(); s.vigilar();
   assert.equal(s.enviados.length, 1);
-  assert.ok(!s.registro.join().includes('SECRETO'));
+  assert.ok(!s.registro.join().includes(CLAVE));
 });
 
 test('instalar conecta Telegram solo, o prueba con Google Calendar si no está', () => {
@@ -203,4 +208,34 @@ test('un cierre mal escrito se detecta al instalar', () => {
     s.props.DIAS_CERRADOS = x;
     assert.throws(() => s.instalar(), /DIAS_CERRADOS mal escrito/);
   });
+});
+
+test('instalar explica por qué no conecta Telegram, sin enseñar la clave', () => {
+  const con = (clave, props = {}, bots = BOTS) => {
+    const s = simular({ ahora: LUNES, codigo: c => c.replace("TELEGRAM_TOKEN: ''", 'TELEGRAM_TOKEN: ' + JSON.stringify(clave)) });
+    Object.assign(s.bots, bots); Object.assign(s.props, props);
+    return s;
+  };
+  const registro = s => { s.instalar(); const t = s.registro.join('\n'); assert.ok(!t.includes(CLAVE) && !t.includes(OTRA)); return t; };
+
+  assert.match(registro(con('')), /Falta la clave/);
+  assert.match(registro(con('123:corta')), /no tiene la forma/);
+  assert.match(registro(con(CLAVE, {}, {})), /responde a getMe: Unauthorized/);
+  assert.match(registro(con(CLAVE)), /t\.me\/uno_bot, escríbele/);
+
+  // La clave nueva del código sustituye a la guardada y olvida el chat del bot anterior
+  const cambio = con(` Use this token: ${OTRA}\n`, { TELEGRAM_TOKEN: CLAVE, TELEGRAM_BOT: '1', TELEGRAM_CHAT: '5', TELEGRAM_LEIDO: '900' });
+  cambio.recibidos.push(HOLA);
+  assert.match(registro(cambio), /enviado desde @dos_bot/);
+  assert.equal(cambio.props.TELEGRAM_CHAT, String(CHAT));
+  assert.ok(!('TELEGRAM_LEIDO' in cambio.props));
+
+  // Al actualizar desde la versión anterior, un chat ya conectado se conserva
+  assert.match(registro(con('', { TELEGRAM_TOKEN: CLAVE, TELEGRAM_CHAT: String(CHAT), TELEGRAM_LEIDO: '900' })), /enviado desde @uno_bot/);
+
+  // Una clave revocada que se quedó en el código no pisa a la que funciona
+  const vieja = con(CLAVE, { TELEGRAM_TOKEN: OTRA }, { [OTRA]: BOTS[OTRA] });
+  vieja.recibidos.push(HOLA);
+  assert.match(registro(vieja), /enviado desde @dos_bot/);
+  assert.equal(vieja.props.TELEGRAM_TOKEN, OTRA);
 });

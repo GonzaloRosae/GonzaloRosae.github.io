@@ -50,7 +50,7 @@ function instalar() {
   }
   const props = PropertiesService.getScriptProperties();
   Object.keys(AJUSTES_INICIALES).forEach(clave => {
-    if (!props.getProperty(clave)) props.setProperty(clave, AJUSTES_INICIALES[clave]);
+    if (clave !== 'TELEGRAM_TOKEN' && !props.getProperty(clave)) props.setProperty(clave, AJUSTES_INICIALES[clave]);
   });
   ['TEMA_NTFY', 'NTFY_TOKEN', 'URL_AGENDA'].forEach(vieja => props.deleteProperty(vieja));
 
@@ -62,14 +62,14 @@ function instalar() {
   ScriptApp.newTrigger('vigilar').timeBased().everyMinutes(5).create();
 
   const prueba = { titulo: 'Prueba de la agenda', texto: 'Si lees esto en el móvil, los avisos funcionan.' };
-  const quien = conectarTelegram_();
-  const estado = enviarTelegram_(prueba);
+  const conexion = conectarTelegram_();
+  const estado = conexion.ok ? enviarTelegram_(prueba) : conexion;
   if (!estado.ok) avisarPorCalendario_(prueba);
   MailApp.sendEmail(ajuste_('CORREO'), 'Prueba de la agenda de auditorías', 'La agenda puede enviarte correos.');
 
   const huecos = calcularHuecos_(new Date());
-  console.log(estado.ok ? 'TELEGRAM: aviso de prueba enviado a ' + quien + '.'
-    : 'TELEGRAM: sin conectar (' + estado.detalle + '). Mientras tanto, los avisos salen por Google Calendar: '
+  console.log(estado.ok ? 'TELEGRAM: aviso de prueba enviado desde @' + conexion.bot + '.'
+    : 'TELEGRAM: sin conectar. ' + estado.detalle + ' Mientras tanto, los avisos salen por Google Calendar: '
       + 'en unos 3 minutos debería sonar uno de prueba.');
   console.log('Días y horas cerrados: ' + (ajuste_('DIAS_CERRADOS') || 'ninguno'));
   console.log(huecos.length + ' huecos libres. Los primeros: '
@@ -399,7 +399,7 @@ function lanzar_(aviso) {
 
 function enviarTelegram_(aviso) {
   const chat = ajuste_('TELEGRAM_CHAT');
-  if (!chat) return { ok: false, detalle: 'falta TELEGRAM_TOKEN o escribirle a tu bot' };
+  if (!chat) return { ok: false, detalle: 'Falta conectar tu chat: escribe a tu bot y ejecuta instalar.' };
   const cuerpo = { chat_id: chat, text: '🔔 ' + aviso.titulo + '\n' + aviso.texto };
   if (aviso.repetir) {
     cuerpo.text += '\n\nTe lo recordaré cada hora hasta que pulses «Enterado». Puedo tardar 5 minutos en confirmarlo.';
@@ -408,29 +408,71 @@ function enviarTelegram_(aviso) {
   return telegram_('sendMessage', cuerpo);
 }
 
-function telegram_(metodo, cuerpo) {
-  const token = ajuste_('TELEGRAM_TOKEN');
-  if (!token) return { ok: false, detalle: 'falta TELEGRAM_TOKEN' };
+function telegram_(metodo, cuerpo, otraClave) {
+  const token = otraClave || claveTelegram_(ajuste_('TELEGRAM_TOKEN'));
+  if (!token) return { ok: false, detalle: 'Falta la clave, o no tiene la forma 123456789:AAE...' };
   try {
     const r = UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/' + metodo, {
       method: 'post', contentType: 'application/json', payload: JSON.stringify(cuerpo), muteHttpExceptions: true
     });
     const d = JSON.parse(r.getContentText());
-    return { ok: d.ok === true, resultado: d.result, detalle: d.ok ? '' : 'Telegram responde: ' + d.description };
+    return { ok: d.ok === true, resultado: d.result, detalle: d.ok ? '' : 'Telegram responde a ' + metodo + ': ' + d.description + '.' };
   } catch (err) {
     return { ok: false, detalle: String(err).split(token).join('***') };   // la clave nunca debe acabar en un registro
   }
 }
 
-/* Averigua cuál es tu chat a partir del mensaje que le has mandado al bot */
+/* Saca la clave aunque se haya copiado con espacios o con la frase de BotFather */
+function claveTelegram_(texto) {
+  const m = /\d{5,}:[\w-]{30,}/.exec(texto || '');
+  return m ? m[0] : '';
+}
+
+/* Comprueba la clave y averigua cuál es tu chat a partir del mensaje que le has mandado al bot.
+   Una clave escrita en el código sustituye a la guardada, pero solo si Telegram la acepta:
+   así una clave revocada que se quedó en el código no pisa a la buena. */
 function conectarTelegram_() {
   const props = PropertiesService.getScriptProperties();
-  if (ajuste_('TELEGRAM_CHAT')) return 'tu chat';
+  const escrita = claveTelegram_(AJUSTES_INICIALES.TELEGRAM_TOKEN);
+  const guardada = claveTelegram_(props.getProperty('TELEGRAM_TOKEN'));
+  if (AJUSTES_INICIALES.TELEGRAM_TOKEN && !escrita) {
+    console.warn('TELEGRAM: la clave del código no tiene la forma 123456789:AAE... Cópiala entera de BotFather.');
+  }
+  let yo = null;
+  if (escrita && escrita !== guardada) {
+    yo = telegram_('getMe', {}, escrita);
+    if (yo.ok || !guardada) props.setProperty('TELEGRAM_TOKEN', escrita);
+    if (!yo.ok) {
+      console.warn('TELEGRAM: la clave del código no vale. ' + yo.detalle);
+      yo = null;
+    }
+  }
+  if (!yo) yo = telegram_('getMe', {});
+  if (!yo.ok) return { ok: false, detalle: 'La clave guardada no funciona. ' + yo.detalle };
+
+  // Si has cambiado de bot, el chat y los mensajes leídos del anterior ya no sirven
+  const id = String(yo.resultado.id);
+  const anterior = props.getProperty('TELEGRAM_BOT');
+  if (anterior && anterior !== id) {
+    props.setProperty('TELEGRAM_CHAT', '');
+    props.deleteProperty('TELEGRAM_LEIDO');
+  }
+  props.setProperty('TELEGRAM_BOT', id);
+  const bot = yo.resultado.username;
+  if (ajuste_('TELEGRAM_CHAT')) return { ok: true, bot };
+
   const r = telegram_('getUpdates', { timeout: 0 });
-  const mensaje = (r.resultado || []).map(u => u.message).filter(m => m && m.chat.type === 'private').pop();
-  if (!mensaje) return '';
+  if (!r.ok) return { ok: false, detalle: 'La clave de @' + bot + ' vale, pero no puedo leer sus mensajes. ' + r.detalle };
+  const mensaje = r.resultado.map(u => u.message).filter(m => m && m.chat.type === 'private').pop();
+  if (!mensaje) {
+    return {
+      ok: false,
+      detalle: 'La clave vale, pero @' + bot + ' no tiene mensajes tuyos de las últimas 24 horas. '
+        + 'Abre https://t.me/' + bot + ', escríbele «hola» y ejecuta instalar otra vez.'
+    };
+  }
   props.setProperty('TELEGRAM_CHAT', String(mensaje.chat.id));
-  return mensaje.chat.first_name || 'tu chat';
+  return { ok: true, bot };
 }
 
 /* Recoge las pulsaciones de «Enterado» */
