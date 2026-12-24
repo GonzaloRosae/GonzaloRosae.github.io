@@ -8,7 +8,7 @@
 ==================================================== */
 const Reservas = (() => {
   // Dirección de la aplicación web de Apps Script. Termina en /exec
-  const URL_AGENDA = '';
+  const URL_AGENDA = 'https://script.google.com/macros/s/AKfycbzkso1xn0-CEG0CyCDaPYbhH-5QYlhit6vbj9A1eOGX4fjvQqnaBMvrxzfRJr9qbzJmYg/exec';
 
   const WHATSAPP = 'https://wa.me/34956079630?text=';
   const ZONA_GONZALO = 'Europe/Madrid';
