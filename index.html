@@ -35,7 +35,7 @@
   <link rel="preload" as="font" type="font/woff2" href="./fonts/fraunces-italic-latin.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="./fonts/inter-latin.woff2" crossorigin>
   <link rel="preload" as="image" href="./img/gonzalo.webp" fetchpriority="high">
-  <link rel="stylesheet" href="./estilos.css">
+  <link rel="stylesheet" href="./estilos.css?v=agenda-propia">
   <meta name="trustpilot-one-time-domain-verification-id" content="84549eb7-e086-4b82-a193-56ec4deddf83">
 </head>
 
@@ -940,21 +940,8 @@
         <h4 id="successTitulo">¡Perfecto!</h4>
         <p id="successTexto">Elige el hueco que mejor te venga. La sesión es de 15 minutos por videollamada, sin
           compromiso.</p>
-        <a class="cal-abrir" href="https://calendly.com/gonzalorosae/auditoria" target="_blank" rel="noopener noreferrer"
-          data-track="calendly_pantalla_completa">Abrir el calendario a pantalla completa ↗</a>
-        <!-- Calendly inline widget -->
-        <div class="cal-frame" id="calFrame">
-          <div class="cal-skeleton" aria-hidden="true">
-            <span class="cal-sk l1"></span>
-            <span class="cal-sk l2"></span>
-            <div class="cal-grid">
-              <span class="cal-sk"></span><span class="cal-sk"></span><span class="cal-sk"></span><span class="cal-sk"></span><span class="cal-sk"></span><span class="cal-sk"></span><span class="cal-sk"></span>
-              <span class="cal-sk"></span><span class="cal-sk"></span><span class="cal-sk"></span><span class="cal-sk"></span><span class="cal-sk"></span><span class="cal-sk"></span><span class="cal-sk"></span>
-              <span class="cal-sk"></span><span class="cal-sk"></span><span class="cal-sk"></span><span class="cal-sk"></span><span class="cal-sk"></span><span class="cal-sk"></span><span class="cal-sk"></span>
-            </div>
-          </div>
-          <div id="calendlyWidget"></div>
-        </div>
+        <!-- Agenda propia: la pinta reservas.js -->
+        <div class="agenda" id="agenda"></div>
       </div>
 
       <!-- Pantalla: no quedan plazas -->
@@ -1027,7 +1014,8 @@
 
   <script defer src="https://cloud.umami.is/script.js" data-website-id="2ed09e71-5e60-47dd-847e-ea361bef72ea"></script>
 
-  <script src="main.js?v=cierre-reyes-2027" defer></script>
+  <script src="reservas.js?v=1" defer></script>
+  <script src="main.js?v=agenda-propia" defer></script>
 </body>
 
 </html>

@@ -1931,59 +1931,43 @@ section[id], header[id], div[id^="audio"] {
 }
 
 /* ====================================================
-   CALENDLY: marco y esqueleto de carga
+   AGENDA PROPIA (reservas.js) y página cita.html
 ==================================================== */
-.cal-frame {
-  position: relative;
-  margin-top: 0.8rem;
-  border-radius: 10px;
-  overflow: hidden;
-}
-
-#calendlyWidget {
-  position: relative;
-  z-index: 1;
-  height: 400px;
-}
-
-.cal-abrir {
-  display: block;
-  margin-top: -0.6rem;
+.agenda { text-align: left; }
+.agenda h5, .agenda legend {
+  font-family: var(--font-body);
   font-size: 0.85rem;
-  text-align: center;
-  text-decoration: underline;
+  font-weight: 600;
+  color: var(--text-high);
+  margin-bottom: 0.6rem;
 }
-
-#desistimiento { scroll-margin-top: 6rem; }
-
-/* En el móvil, el aviso de cookies de Calendly tapaba el calendario y dejaba sus botones fuera de la vista */
-@media (max-width: 560px) {
-  #successView .ok-icon { display: none; }
-  #successView .cal-frame { margin-inline: -1.75rem; }
-  #calendlyWidget { height: min(600px, 72vh); height: min(600px, 72svh); }
-}
-
-.cal-skeleton {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  padding: 1.1rem;
-  display: grid;
-  align-content: start;
-  gap: 0.9rem;
-}
-
-.cal-sk {
-  display: block;
+.agenda fieldset { border: 0; margin-bottom: 1.3rem; min-width: 0; }
+.agenda-rejilla { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; }
+.agenda-rejilla .option-btn { padding: 0.65rem 0.3rem; font-variant-numeric: tabular-nums; min-height: 44px; }
+.agenda-rejilla .option-btn small { display: block; font-size: 0.75rem; color: var(--text-mid); }
+.agenda-rejilla .agenda-hueso {
+  min-height: 52px;
+  border-radius: var(--radius-s);
   background: rgba(255, 255, 255, 0.06);
-  border-radius: 6px;
   animation: skPulse 1.4s ease-in-out infinite;
 }
-.cal-sk.l1 { height: 16px; width: 55%; }
-.cal-sk.l2 { height: 12px; width: 35%; }
-.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin-top: 0.5rem; }
-.cal-grid .cal-sk { aspect-ratio: 1; }
-.cal-frame.is-loaded .cal-skeleton { display: none; }
+.modal-success .agenda p { margin-bottom: 1rem; }
+.modal-success .agenda .agenda-zona, .modal-success .agenda .agenda-nota { font-size: 0.8rem; color: var(--text-low); }
+.agenda .agenda-nota a, .agenda-hecho a:not(.btn) { color: var(--gold); text-decoration: underline; }
+.modal-success .agenda .agenda-cuando { color: var(--gold); font-weight: 600; margin-bottom: 1rem; }
+.modal-success .agenda .agenda-error { color: #e88a8a; font-size: 0.85rem; }
+.agenda .btn-block { margin-top: 0.4rem; }
+.agenda-trampa { position: absolute; left: -9999px; }
+.agenda-hecho p { overflow-wrap: anywhere; }
+@media (max-width: 420px) { .agenda-rejilla { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 560px) { #successView:not(.reservada) .ok-icon { display: none; } }
+
+.legal.cita-pagina { padding-top: 7rem; }
+.cita-acciones { display: flex; flex-wrap: wrap; gap: 0.8rem; margin: 1.6rem 0; }
+.legal-wrap .cita-acciones a.btn { border-bottom: 0; color: inherit; }
+.legal-wrap .cita-acciones a.btn-primary { color: #1a1305; }
+
+#desistimiento { scroll-margin-top: 6rem; }
 
 @keyframes skPulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 
@@ -1991,7 +1975,7 @@ section[id], header[id], div[id^="audio"] {
 .audio-bars.is-loading span { animation: skPulse 1.4s ease-in-out infinite; }
 
 @media (prefers-reduced-motion: reduce) {
-  .cal-sk, .audio-bars.is-loading span { animation: none; }
+  .agenda-hueso, .audio-bars.is-loading span { animation: none; }
 }
 
 /* ====================================================

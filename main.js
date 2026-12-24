@@ -3,8 +3,6 @@
 /* ====================================================
    CONFIGURACIÓN
 ==================================================== */
-const CALENDLY_URL = 'https://calendly.com/gonzalorosae/auditoria';
-
 // Plazas: cambia solo este número para actualizar toda la web.
 // Si lo pones a 0, la web entra automáticamente en modo "plazas agotadas".
 const PLAZAS_DISPONIBLES = 2;
@@ -13,12 +11,6 @@ const PLAZAS_TOTAL = 3;
 // Se usan cuando no quedan plazas
 const TEMPORADA_ACTUAL = 'Invierno 2026–2027';
 const PROXIMA_APERTURA = '';   // '' si aún no hay fecha
-
-// A dónde llegan los emails de la lista de espera.
-// Con FormSubmit no hace falta backend: la primera vez que alguien envíe el
-// formulario recibirás un email de activación que tienes que confirmar una sola vez.
-// Si lo dejas vacío, el formulario abre el cliente de correo del visitante.
-const FORM_ENDPOINT = 'https://formsubmit.co/ajax/gonzalorosae@gmail.com';
 
 const SIN_PLAZAS = PLAZAS_DISPONIBLES <= 0;
 
@@ -267,8 +259,8 @@ document.querySelectorAll('.option-grid').forEach(list => {
     const value = btn.dataset.value;
     const dq = btn.dataset.dq;
     answers[field] = value;
-    // Con intención clara de reservar, Calendly se descarga mientras se ve la transición
-    if (field === 'nivel' && dq !== 'dq' && !SIN_PLAZAS) cargarCalendly().catch(() => { });
+    // Con intención clara de reservar, los huecos se piden mientras se ve la transición
+    if (field === 'nivel' && dq !== 'dq') Reservas.precargar();
     setTimeout(() => {
       if (field === 'nivel') {
         track('nivel_elegido', { nivel: value, cualifica: dq === 'dq' ? 'no' : 'si' });
@@ -297,93 +289,34 @@ function showSuccess() {
     mostrarVista('soldOutView');
     return;
   }
-  mostrarCalendly();
+  mostrarAgenda();
 }
 
-/* --- Calendly: el script y la hoja de estilos solo se piden cuando alguien llega a reservar.
-       Antes se descargaban en todas las visitas, sin que nadie hubiera pulsado nada. --- */
-let calendlyPromesa = null;
-
-function cargarCalendly() {
-  if (window.Calendly) return Promise.resolve();
-  if (calendlyPromesa) return calendlyPromesa;
-
-  calendlyPromesa = new Promise((resolve, reject) => {
-    const css = document.createElement('link');
-    css.rel = 'stylesheet';
-    css.href = 'https://assets.calendly.com/assets/external/widget.css';
-    document.head.appendChild(css);
-
-    const js = document.createElement('script');
-    js.src = 'https://assets.calendly.com/assets/external/widget.js';
-    js.async = true;
-    js.onload = () => (window.Calendly ? resolve() : reject(new Error('Calendly no disponible')));
-    js.onerror = () => { calendlyPromesa = null; reject(new Error('No se pudo cargar Calendly')); };
-    document.head.appendChild(js);
-  });
-  return calendlyPromesa;
-}
-
-/* --- Vista éxito + Calendly --- */
-function mostrarCalendly() {
-  track('calendly_mostrado', { plazas: ESTADO_PLAZAS() });
+/* --- Vista éxito + agenda propia (reservas.js) --- */
+function mostrarAgenda() {
+  track('agenda_mostrada', { plazas: ESTADO_PLAZAS() });
+  const titulo = document.getElementById('successTitulo');
+  const texto = document.getElementById('successTexto');
+  successView.classList.remove('reservada');
+  titulo.textContent = SIN_PLAZAS ? 'Vamos a reservar tu prioridad' : '¡Perfecto!';
+  texto.textContent = SIN_PLAZAS
+    ? 'Elige el hueco que mejor te venga. Son 15 minutos por videollamada y, al terminarlos, '
+      + 'entras en la lista de prioridad para la próxima plaza. No pagas nada.'
+    : 'Elige el hueco que mejor te venga. La sesión es de 15 minutos por videollamada, sin compromiso.';
   mostrarVista('successView');
 
-  if (SIN_PLAZAS) {
-    const titulo = document.getElementById('successTitulo');
-    const texto = document.getElementById('successTexto');
-    if (titulo) titulo.textContent = 'Vamos a reservar tu prioridad';
-    if (texto) {
-      texto.textContent = 'Elige el hueco que mejor te venga. Son 15 minutos por videollamada y, al terminarlos, '
-        + 'entras en la lista de prioridad para la próxima plaza. No pagas nada.';
+  Reservas.montar(document.getElementById('agenda'), {
+    nivel: answers.nivel,
+    track,
+    alConfirmar() {
+      successView.classList.add('reservada');
+      titulo.textContent = 'Auditoría reservada';
+      texto.textContent = SIN_PLAZAS
+        ? 'Nos vemos en la videollamada. Al terminarla entras en la lista de prioridad.'
+        : 'Nos vemos en la videollamada.';
+      enfocarVista('successView');
     }
-  }
-
-  const marco = document.getElementById('calFrame');
-  const container = document.getElementById('calendlyWidget');
-  if (container && !container.dataset.cargado) {
-    container.dataset.cargado = '1';
-
-    const terminar = () => { if (marco) marco.classList.add('is-loaded'); };
-
-    // Plan B: si Calendly falla o tarda demasiado, enlace directo
-    const alternativa = () => {
-      terminar();
-      const link = document.createElement('a');
-      link.href = CALENDLY_URL;
-      link.target = '_blank'; link.rel = 'noopener noreferrer';
-      link.className = 'btn btn-primary btn-lg btn-block';
-      link.style.marginTop = '1rem';
-      link.textContent = 'Abrir calendario ↗';
-      container.replaceWith(link);
-    };
-    const limite = setTimeout(alternativa, 15000);
-
-    cargarCalendly().then(() => {
-      // El esqueleto se retira cuando el iframe de Calendly termina de cargar
-      const observador = new MutationObserver(() => {
-        const iframe = container.querySelector('iframe');
-        if (!iframe) return;
-        observador.disconnect();
-        iframe.addEventListener('load', () => { clearTimeout(limite); terminar(); }, { once: true });
-      });
-      observador.observe(container, { childList: true, subtree: true });
-      window.Calendly.initInlineWidget({ url: CALENDLY_URL, parentElement: container, utm: {} });
-    }).catch(() => { clearTimeout(limite); alternativa(); });
-  }
-
-  if (!document.getElementById('waLink')) {
-    const waMsg = encodeURIComponent('Hola, quiero reservar mi Auditoría de Acento gratuita.');
-    const waEl = document.createElement('a');
-    waEl.id = 'waLink';
-    waEl.href = `https://wa.me/34956079630?text=${waMsg}`;
-    waEl.target = '_blank'; waEl.rel = 'noopener noreferrer';
-    waEl.className = 'btn btn-ghost btn-block';
-    waEl.dataset.track = 'calendly_prefiere_whatsapp';
-    waEl.style.cssText = 'margin-top:0.6rem;font-size:0.85rem';
-    waEl.textContent = '¿Prefieres avisarme por WhatsApp?';
-    successView.appendChild(waEl);
-  }
+  });
 }
 
 /* ====================================================
@@ -391,11 +324,11 @@ function mostrarCalendly() {
 ==================================================== */
 document.getElementById('soAgendar')?.addEventListener('click', () => {
   track('agotado_elige_auditoria');
-  mostrarCalendly();
+  mostrarAgenda();
 });
 document.getElementById('wlOkAgendar')?.addEventListener('click', () => {
   track('agotado_rescate_auditoria');
-  mostrarCalendly();
+  mostrarAgenda();
 });
 document.getElementById('soLista')?.addEventListener('click', () => {
   track('agotado_elige_lista');
@@ -458,40 +391,15 @@ document.getElementById('wlSend')?.addEventListener('click', async () => {
     mostrarVista('waitlistOk');
   };
 
-  if (!FORM_ENDPOINT) {
-    window.location.href = wlMailtoFallback(nombre, email);
-    wlOk();
-    return;
-  }
-
   const textoOriginal = btn.textContent;
   btn.disabled = true;
   btn.textContent = 'Enviando…';
 
   try {
-    const res = await fetch(FORM_ENDPOINT, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-      body: JSON.stringify({
-        nombre,
-        email,
-        _subject: `Lista de espera - ${nombre}`,
-        _captcha: 'false',
-        origen: 'Lista de espera (plazas agotadas)',
-        temporada: TEMPORADA_ACTUAL,
-        consentimiento: 'Aceptada la política de privacidad en el formulario web',
-        consentimiento_fecha: new Date().toISOString()
-      })
+    const data = await Reservas.enviar({
+      accion: 'lista', nombre, correo: email, temporada: TEMPORADA_ACTUAL, consentimiento: true
     });
-    if (!res.ok) throw new Error('Respuesta ' + res.status);
-
-    // Un 200 no basta: si el endpoint aún no está activado, FormSubmit responde
-    // correctamente pero NO reenvía el correo. Solo damos el alta por buena
-    // cuando la respuesta confirma el éxito de forma explícita.
-    let data = null;
-    try { data = await res.json(); } catch (_) { data = null; }
-    const confirmado = data && String(data.success).toLowerCase() === 'true';
-    if (!confirmado) throw new Error('Envío no confirmado por el servicio de formularios');
+    if (!data.ok) throw new Error('Alta no confirmada: ' + data.error);
 
     wlOk();
   } catch (e) {
